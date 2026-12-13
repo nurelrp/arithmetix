@@ -127,11 +127,12 @@ Future<void> pushAll() async {
   if (!await _fresh()) return;
   save.tick();
   final up = {'Prefer': 'resolution=merge-duplicates,return=minimal'};
-  await http
-      .post(Uri.parse('$_url/rest/v1/arx_profiles'),
-          headers: _h(auth: true, extra: up),
-          body: jsonEncode({'id': save.userId, 'name': save.name.isEmpty ? tr('Ученик') : save.name, 'week': save.week, 'week_xp': save.weekXp, 'xp': save.xp, 'streak': save.streak}))
-      .timeout(_t);
+  final prof = {'id': save.userId, 'name': save.name.isEmpty ? tr('Ученик') : save.name, 'week': save.week, 'week_xp': save.weekXp, 'xp': save.xp, 'streak': save.streak};
+  var r = await http.post(Uri.parse('$_url/rest/v1/arx_profiles'), headers: _h(auth: true, extra: up), body: jsonEncode({...prof, 'avatar': save.avatar})).timeout(_t);
+  // the avatar column is added by supabase/avatar.sql; until then the profile is sent without it
+  if (r.statusCode >= 400 && r.body.contains('avatar')) {
+    r = await http.post(Uri.parse('$_url/rest/v1/arx_profiles'), headers: _h(auth: true, extra: up), body: jsonEncode(prof)).timeout(_t);
+  }
   await http
       .post(Uri.parse('$_url/rest/v1/arx_progress'), headers: _h(auth: true, extra: up), body: jsonEncode({'id': save.userId, 'data': save.toJson(withAccount: false)}))
       .timeout(_t);
@@ -171,14 +172,17 @@ void syncSoon() {
 class LeagueRow {
   final String id, name;
   final int xp;
-  LeagueRow(this.id, this.name, this.xp);
+  final int? avatar; // null when the player has none (or the column is not there yet)
+  LeagueRow(this.id, this.name, this.xp, [this.avatar]);
 }
 
 Future<List<LeagueRow>> league() async {
   save.tick();
-  final r = await http
-      .get(Uri.parse('$_url/rest/v1/arx_profiles?select=id,name,week_xp&week=eq.${save.week}&week_xp=gt.0&order=week_xp.desc&limit=30'), headers: _h(auth: save.signedIn))
+  Future<http.Response> get(String cols) => http
+      .get(Uri.parse('$_url/rest/v1/arx_profiles?select=$cols&week=eq.${save.week}&week_xp=gt.0&order=week_xp.desc&limit=30'), headers: _h(auth: save.signedIn))
       .timeout(_t);
+  var r = await get('id,name,week_xp,avatar');
+  if (r.statusCode == 400 && r.body.contains('avatar')) r = await get('id,name,week_xp');
   if (r.statusCode != 200) throw CloudError(tr('Нет связи с лигой ({c})', {'c': r.statusCode}));
-  return [for (final x in _body(r) as List) LeagueRow('${x['id']}', '${x['name']}', (x['week_xp'] as num).toInt())];
+  return [for (final x in _body(r) as List) LeagueRow('${x['id']}', '${x['name']}', (x['week_xp'] as num).toInt(), (x['avatar'] as num?)?.toInt())];
 }

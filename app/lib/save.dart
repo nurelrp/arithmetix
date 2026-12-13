@@ -21,6 +21,7 @@ class Save {
   int heartsAt = 0; // ms when the next heart started to refill
   bool sound = true, onboarded = false;
   String name = '';
+  int avatar = 0; // one of Karen's ten friends (avatars.dart)
   String lang = ''; // ru / ky / en; empty until chosen (device setting, not synced)
   // account
   String access = '', refresh = '', userId = '', email = '';
@@ -40,7 +41,7 @@ class Save {
         'done': done.toList(),
         'xp': xp, 'gems': gems, 'streak': streak, 'bestStreak': bestStreak, 'hearts': hearts, 'heartsAt': heartsAt,
         'dailyGoal': dailyGoal, 'lessons': lessons, 'perfect': perfect, 'weekXp': weekXp, 'week': week,
-        'todayXp': todayXp, 'today': today, 'lastDay': lastDay, 'sound': sound, 'onboarded': onboarded, 'name': name, 'updated': updated,
+        'todayXp': todayXp, 'today': today, 'lastDay': lastDay, 'sound': sound, 'onboarded': onboarded, 'name': name, 'avatar': avatar, 'updated': updated,
         if (withAccount) ...{'lang': lang, 'access': access, 'refresh': refresh, 'userId': userId, 'email': email, 'expiresAt': expiresAt},
       };
 
@@ -65,6 +66,7 @@ class Save {
     sound = j['sound'] as bool? ?? true;
     onboarded = j['onboarded'] as bool? ?? false;
     name = s('name');
+    avatar = i('avatar').clamp(0, 9);
     updated = i('updated');
     if (withAccount) {
       lang = s('lang');

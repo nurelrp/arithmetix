@@ -7,6 +7,7 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'cloud.dart';
 import 'course.dart';
+import 'avatars.dart';
 import 'i18n.dart';
 import 'karen.dart';
 import 'lesson_screen.dart';
@@ -151,6 +152,14 @@ class _WelcomeState extends State<Welcome> {
       ]),
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const SizedBox(height: 20),
+        KarenSays(tr('Выбери аватар — так тебя увидят в лиге.'), mood: Mood.happy),
+        const SizedBox(height: 26),
+        Center(child: AvatarGrid(selected: save.avatar, onPick: (i) => setState(() => save.avatar = i), size: 60)),
+        const Spacer(),
+        BigButton(tr('Дальше'), onTap: () => setState(() => step = 3)),
+      ]),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(height: 20),
         KarenSays(tr('Сколько заниматься каждый день?'), mood: Mood.think),
         const SizedBox(height: 22),
         for (final (g, t, d) in [(10, tr('Легко'), tr('5 минут')), (20, tr('Нормально'), tr('10 минут')), (30, tr('Серьёзно'), tr('15 минут')), (50, tr('Интенсивно'), tr('20 минут'))])
@@ -163,8 +172,8 @@ class _WelcomeState extends State<Welcome> {
               border: goal == g ? C.p : C.line,
               depth: 4,
               child: Row(children: [
-                Text(t, style: tx(19, w: FontWeight.w900, color: goal == g ? C.pd : C.ink)),
-                const Spacer(),
+                Expanded(child: Text(t, overflow: TextOverflow.ellipsis, style: tx(19, w: FontWeight.w900, color: goal == g ? C.pd : C.ink))),
+                const SizedBox(width: 8),
                 Text(d, style: tx(16, w: FontWeight.w700, color: C.mut)),
               ]),
             ),
@@ -506,7 +515,10 @@ class _LeagueTabState extends State<LeagueTab> {
                     child: Row(children: [
                       SizedBox(width: 36, child: medal != null ? Icon(Icons.workspace_premium_rounded, color: medal, size: 30) : Text('${k + 1}', textAlign: TextAlign.center, style: tx(18, w: FontWeight.w900, color: C.mut))),
                       const SizedBox(width: 8),
-                      CircleAvatar(radius: 20, backgroundColor: C.p.withValues(alpha: .15), child: Text(r.name.isEmpty ? '?' : r.name.characters.first.toUpperCase(), style: tx(18, w: FontWeight.w900, color: C.p))),
+                      if (me || r.avatar != null)
+                        AvatarPic(me ? save.avatar : r.avatar!, size: 40)
+                      else
+                        CircleAvatar(radius: 20, backgroundColor: C.p.withValues(alpha: .15), child: Text(r.name.isEmpty ? '?' : r.name.characters.first.toUpperCase(), style: tx(18, w: FontWeight.w900, color: C.p))),
                       const SizedBox(width: 12),
                       Expanded(child: Text(me ? tr('{name} (ты)', {'name': r.name}) : r.name, overflow: TextOverflow.ellipsis, style: tx(17, w: FontWeight.w800))),
                       Text('${r.xp} XP', style: tx(17, w: FontWeight.w900, color: C.mut)),
@@ -546,9 +558,37 @@ class _ProfileTabState extends State<ProfileTab> {
           ),
         );
     final goal = (save.todayXp / save.dailyGoal).clamp(0.0, 1.0);
+    Future<void> pickAvatar() => showModalBottomSheet(
+          context: context,
+          backgroundColor: Colors.white,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+          builder: (c) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(tr('Выбери аватар'), style: tx(22, w: FontWeight.w900)),
+                const SizedBox(height: 18),
+                AvatarGrid(
+                    selected: save.avatar,
+                    onPick: (i) {
+                      setState(() => save.avatar = i);
+                      save.store();
+                      syncSoon();
+                      Navigator.pop(c);
+                    }),
+              ]),
+            ),
+          ),
+        );
     return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 40), children: [
       Row(children: [
-        const Karen(size: 90, mood: Mood.idle),
+        GestureDetector(
+          onTap: pickAvatar,
+          child: Stack(clipBehavior: Clip.none, children: [
+            AvatarPic(save.avatar, size: 90),
+            Positioned(right: -2, bottom: -2, child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(color: C.p, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3)), child: const Icon(Icons.edit_rounded, size: 16, color: Colors.white))),
+          ]),
+        ),
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -618,7 +658,7 @@ class _ProfileTabState extends State<ProfileTab> {
           if (mounted) setState(() {});
         }),
       const SizedBox(height: 20),
-      Text(tr('Arithmetix {v} · Карэн учит ментальной арифметике', {'v': '1.1.1'}), textAlign: TextAlign.center, style: tx(13, w: FontWeight.w700, color: C.mut)),
+      Text(tr('Arithmetix {v} · Карэн учит ментальной арифметике', {'v': '1.2.0'}), textAlign: TextAlign.center, style: tx(13, w: FontWeight.w700, color: C.mut)),
     ]);
   }
 }
