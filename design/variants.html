@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Arithmetix — варианты дизайна</title>
+<style>
+@font-face{font-family:Nunito;src:url(../../summa/fonts/nunito-cyrillic.woff2) format("woff2");font-weight:200 1000;unicode-range:U+0400-045F}
+@font-face{font-family:Nunito;src:url(../../summa/fonts/nunito-latin.woff2) format("woff2");font-weight:200 1000}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e7f0;font-family:Nunito,sans-serif;color:#1f1d2b}
+.row{display:flex;gap:36px;align-items:center;padding:30px 40px}
+.label{width:250px}
+.label h2{margin:0 0 6px;font-size:34px;font-weight:900}
+.label p{margin:0;font-size:18px;color:#5b5870;line-height:1.35}
+.hero{width:330px;height:420px;border-radius:36px;display:grid;place-items:center;position:relative}
+.hero .name{position:absolute;bottom:22px;font-weight:900;font-size:30px;color:#fff;letter-spacing:.5px}
+.phone{width:340px;height:700px;border-radius:44px;background:#fff;border:10px solid #1f1d2b;overflow:hidden;position:relative;box-shadow:0 20px 40px #0002}
+.top{display:flex;justify-content:space-between;padding:22px 20px 10px;font-weight:900;font-size:18px}
+.top span{display:flex;align-items:center;gap:6px}
+.unit{margin:6px 16px 0;border-radius:20px;padding:14px 18px;color:#fff;box-shadow:0 5px 0 var(--dk)}
+.unit small{opacity:.85;font-weight:800;font-size:13px;letter-spacing:.6px;text-transform:uppercase}
+.unit b{display:block;font-size:20px;font-weight:900;margin-top:2px}
+.path{position:relative;height:520px}
+.node{position:absolute;width:74px;height:68px;border-radius:50%;display:grid;place-items:center;font-weight:900;color:#fff;font-size:24px}
+.btn{position:absolute;left:18px;right:18px;bottom:22px;height:58px;border-radius:18px;color:#fff;font-weight:900;font-size:20px;display:grid;place-items:center;letter-spacing:.5px;text-transform:uppercase}
+.bar{height:16px;border-radius:9px;background:#ece9f3;flex:1;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:9px}
+.q{font-size:25px;font-weight:900;padding:8px 22px 0;line-height:1.2}
+.bubble{position:absolute;background:#fff;border:3px solid #e4e1ec;border-radius:18px;padding:10px 14px;font-weight:800;font-size:16px;line-height:1.25}
+</style></head><body>
+<div id="root"></div>
+<script>
+// Karen, an owl in glasses, drawn from plain shapes. v = palette + glasses style.
+function owl(v, {size = 260, pose = 'wave'} = {}) {
+  const {body, belly, dark, beak, frame, lens, glasses} = v;
+  const g = glasses === 'round'
+    ? `<circle cx="78" cy="88" r="31" fill="${lens}" stroke="${frame}" stroke-width="7"/><circle cx="142" cy="88" r="31" fill="${lens}" stroke="${frame}" stroke-width="7"/>`
+    : glasses === 'square'
+    ? `<rect x="44" y="58" width="66" height="58" rx="16" fill="${lens}" stroke="${frame}" stroke-width="8"/><rect x="110" y="58" width="66" height="58" rx="16" fill="${lens}" stroke="${frame}" stroke-width="8"/>`
+    : `<path d="M42,66 Q76,50 110,70 Q112,118 76,120 Q42,118 42,66Z" fill="${lens}" stroke="${frame}" stroke-width="7" stroke-linejoin="round"/><path d="M178,66 Q144,50 110,70 Q108,118 144,120 Q178,118 178,66Z" fill="${lens}" stroke="${frame}" stroke-width="7" stroke-linejoin="round"/><circle cx="40" cy="62" r="5" fill="${frame}"/><circle cx="180" cy="62" r="5" fill="${frame}"/>`;
+  const wingR = pose === 'wave'
+    ? `<path d="M186,130 Q232,96 226,48 Q204,70 176,104Z" fill="${dark}"/>`
+    : `<path d="M182,120 Q206,160 186,206 Q170,170 172,124Z" fill="${dark}"/>`;
+  return `<svg width="${size}" height="${size * 1.12}" viewBox="0 0 220 246" style="overflow:visible">
+    <ellipse cx="110" cy="238" rx="70" ry="8" fill="#0002"/>
+    <path d="M40,40 L58,8 L78,34Z" fill="${dark}"/><path d="M180,40 L162,8 L142,34Z" fill="${dark}"/>
+    <path d="M110,22 C180,22 196,80 196,140 C196,205 160,232 110,232 C60,232 24,205 24,140 C24,80 40,22 110,22Z" fill="${body}"/>
+    <path d="M110,108 C156,108 166,150 162,184 C158,214 136,226 110,226 C84,226 62,214 58,184 C54,150 64,108 110,108Z" fill="${belly}"/>
+    ${[0,1,2].map(r=>[0,1,2].map(c=>`<path d="M${86+c*24-(r%2)*12},${148+r*22} q8,8 16,0" fill="none" stroke="${dark}" stroke-opacity=".35" stroke-width="4" stroke-linecap="round"/>`).join('')).join('')}
+    <path d="M34,120 Q14,160 34,206 Q50,170 48,124Z" fill="${dark}"/>
+    ${wingR}
+    ${g}
+    <circle cx="${glasses==='square'?77:78}" cy="90" r="16" fill="#fff"/><circle cx="142" cy="90" r="16" fill="#fff"/>
+    <circle cx="80" cy="92" r="9" fill="#1f1d2b"/><circle cx="144" cy="92" r="9" fill="#1f1d2b"/>
+    <circle cx="83" cy="88" r="3" fill="#fff"/><circle cx="147" cy="88" r="3" fill="#fff"/>
+    <path d="M110,88 L110,88" stroke="${frame}" stroke-width="7"/>
+    <path d="M100,${glasses==='square'?118:116} L120,${glasses==='square'?118:116} L110,136Z" fill="${beak}" stroke-linejoin="round"/>
+    <path d="M80,230 l-8,10 M88,231 l0,11 M96,230 l8,10" stroke="${beak}" stroke-width="6" stroke-linecap="round"/>
+    <path d="M124,230 l-8,10 M132,231 l0,11 M140,230 l8,10" stroke="${beak}" stroke-width="6" stroke-linecap="round"/>
+  </svg>`;
+}
+// Soroban: rods, one upper bead (5) and four lower beads (1 each); value per rod.
+function soroban(digits, c) {
+  const rods = digits.length, W = 70 * rods + 40;
+  let s = `<svg width="${W}" height="250" viewBox="0 0 ${W} 250"><rect x="4" y="4" width="${W-8}" height="242" rx="18" fill="${c.wood}"/><rect x="18" y="18" width="${W-36}" height="214" rx="10" fill="${c.inner}"/><rect x="18" y="82" width="${W-36}" height="10" fill="${c.wood}"/>`;
+  digits.forEach((d, i) => {
+    const x = 55 + i * 70;
+    s += `<rect x="${x-3}" y="18" width="6" height="214" fill="#b9a58a"/>`;
+    const up = d >= 5;
+    s += `<ellipse cx="${x}" cy="${up ? 66 : 38}" rx="28" ry="15" fill="${c.bead5}"/>`;
+    const k = d % 5;
+    for (let j = 0; j < 4; j++) {
+      const on = j < k;
+      const y = on ? 112 + j * 28 : 216 - (3 - j) * 28;
+      s += `<ellipse cx="${x}" cy="${y}" rx="28" ry="14" fill="${on ? c.bead1 : c.off}"/>`;
+    }
+  });
+  return s + '</svg>';
+}
+const V = [
+  {key: 'A', title: 'A · Сумерки', text: 'Фиолетовая Карэн в круглых очках. Спокойная, умная, «учительница». Кнопки фиолетовые, награды золотые.',
+   owl: {body: '#6a4cf0', belly: '#efeaff', dark: '#4b30c8', beak: '#ffb020', frame: '#1f1d2b', lens: '#ffffff33', glasses: 'round'},
+   ui: {p: '#6a4cf0', pd: '#4b30c8', acc: '#ffb020', bg: '#6a4cf0', light: '#efeaff'}},
+  {key: 'B', title: 'B · Янтарь', text: 'Карэн цвета карамели в толстых квадратных очках. Тёплая и уютная. Кнопки оранжевые, акцент синий.',
+   owl: {body: '#e8923a', belly: '#fff1dc', dark: '#b8661c', beak: '#2f6bff', frame: '#2a1f17', lens: '#ffffff30', glasses: 'square'},
+   ui: {p: '#ff8a1f', pd: '#d06a0a', acc: '#2f6bff', bg: '#e8923a', light: '#fff1dc'}},
+  {key: 'C', title: 'C · Коралл', text: 'Коралловая Карэн в очках «кошачий глаз». Самая яркая и с характером. Кнопки коралловые, акцент бирюзовый.',
+   owl: {body: '#ff6b6b', belly: '#ffe5e2', dark: '#de4646', beak: '#ffc83d', frame: '#7c3aed', lens: '#ffffff30', glasses: 'cat'},
+   ui: {p: '#ff5d6c', pd: '#d63a4b', acc: '#14b8a6', bg: '#ff6b6b', light: '#ffe5e2'}},
+];
+const icons = (u) => `<span style="color:#ff7a1a">▲ 12</span><span style="color:${u.acc}">◆ 340</span><span style="color:#ff4b6e">♥ 5</span>`;
+document.getElementById('root').innerHTML = V.map((v) => {
+  const u = v.ui;
+  const nodes = [[133,30,'done'],[73,120,'done'],[133,210,'now'],[203,300,'lock'],[133,390,'lock']].map(([x,y,s],i)=>{
+    const bg = s==='lock' ? '#e5e2ec' : u.p, sh = s==='lock' ? '#cbc7d6' : u.pd;
+    return `<div class="node" style="left:${x}px;top:${y}px;background:${bg};box-shadow:0 7px 0 ${sh};${s==='now'?`outline:6px solid ${u.light};outline-offset:6px`:''}">${s==='done'?'✓':s==='now'?'★':'<span style="color:#aaa6b8">●</span>'}</div>`;
+  }).join('');
+  return `<div class="row">
+    <div class="label"><h2>${v.title}</h2><p>${v.text}</p></div>
+    <div class="hero" style="background:${u.bg}"><div style="margin-top:-40px">${owl(v.owl, {size: 230})}</div><div class="name">Карэн</div></div>
+    <div class="phone"><div class="top">${icons(u)}</div>
+      <div class="unit" style="background:${u.p};--dk:${u.pd}"><small>Раздел 1</small><b>Знакомство с абакусом</b></div>
+      <div class="path">${nodes}<div style="position:absolute;left:10px;top:200px">${owl(v.owl, {size: 92, pose: 'stand'})}</div>
+        <div class="bubble" style="left:196px;top:200px;width:120px">Начнём урок 3?</div></div>
+      <div style="position:absolute;bottom:0;left:0;right:0;height:64px;border-top:2px solid #eee;display:flex;justify-content:space-around;align-items:center;font-weight:900;color:#aaa6b8;font-size:13px"><span style="color:${u.p}">Учёба</span><span>Лига</span><span>Профиль</span></div>
+    </div>
+    <div class="phone">
+      <div style="display:flex;align-items:center;gap:12px;padding:24px 18px 6px"><span style="font-size:22px;color:#aaa6b8;font-weight:900">✕</span><div class="bar"><i style="width:45%;background:${u.p}"></i></div><span style="color:#ff4b6e;font-weight:900">♥ 5</span></div>
+      <div style="padding:4px 22px;color:${u.p};font-weight:900;font-size:14px;letter-spacing:.6px;text-transform:uppercase">Новое упражнение</div>
+      <div class="q">Покажи на абакусе число 27</div>
+      <div style="display:flex;justify-content:center;margin-top:30px">${soroban([2,7], {wood: '#8a5a33', inner: '#f6efe4', bead5: u.p, bead1: u.acc, off: '#e3dccf'})}</div>
+      <div style="position:absolute;left:14px;bottom:110px">${owl(v.owl, {size: 84, pose: 'stand'})}</div>
+      <div class="bubble" style="left:110px;bottom:150px;width:200px">Верхняя бусина — это пять!</div>
+      <div class="btn" style="background:${u.p};box-shadow:0 6px 0 ${u.pd}">Проверить</div>
+    </div>
+  </div>`;
+}).join('');
+</script></body></html>
