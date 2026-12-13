@@ -37,12 +37,15 @@ class ArithmetixApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<Lang>(
       valueListenable: appLang,
-      builder: (_, _, _) => MaterialApp(
+      // keyed by language: every open screen is rebuilt in the new language at once
+      builder: (_, l, _) => MaterialApp(
+        key: ValueKey(l),
         title: 'Arithmetix',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(fontFamily: 'Nunito', colorScheme: ColorScheme.fromSeed(seedColor: C.p), scaffoldBackgroundColor: C.bg, useMaterial3: true),
         home: Builder(builder: (context) {
-          if (message != null) {
+          if (message != null && !_toastShown) {
+            _toastShown = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (context.mounted) toast(context, message!);
             });
@@ -51,6 +54,8 @@ class ArithmetixApp extends StatelessWidget {
         }),
       ));
 }
+
+bool _toastShown = false; // the start message is shown once, not again after a language switch
 
 void setLang(Lang l) {
   save.lang = l.name;
@@ -180,7 +185,8 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> with WidgetsBindingObserver {
-  int tab = 0;
+  static int lastTab = 0; // kept when the app is rebuilt for a new language
+  int tab = lastTab;
   Timer? _tick;
 
   @override
@@ -222,7 +228,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 child: InkWell(
                   onTap: () {
                     sfx.tap();
-                    setState(() => tab = k);
+                    setState(() => tab = lastTab = k);
                   },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
@@ -612,7 +618,7 @@ class _ProfileTabState extends State<ProfileTab> {
           if (mounted) setState(() {});
         }),
       const SizedBox(height: 20),
-      Text(tr('Arithmetix {v} · Карэн учит ментальной арифметике', {'v': '1.1.0'}), textAlign: TextAlign.center, style: tx(13, w: FontWeight.w700, color: C.mut)),
+      Text(tr('Arithmetix {v} · Карэн учит ментальной арифметике', {'v': '1.1.1'}), textAlign: TextAlign.center, style: tx(13, w: FontWeight.w700, color: C.mut)),
     ]);
   }
 }
