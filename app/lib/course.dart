@@ -2,6 +2,7 @@
 // Abacus examples follow the soroban method: every step is checked against the formula it needs on the units rod
 // («просто», «помощь пятёрки», «помощь десятки»), so a lesson trains exactly its rule.
 import 'dart:math' as math;
+import 'i18n.dart';
 
 enum ExKind { teach, setAbacus, readAbacus, calcAbacus, mental, flash, choice }
 
@@ -20,22 +21,28 @@ class Ex {
   bool get graded => kind != ExKind.teach;
 }
 
+// Titles and tips are kept in Russian and translated when shown (see i18n.dart).
 class Lesson {
-  final String id, title, tip;
+  final String id, ruTitle, ruTip;
   final List<Ex> Function(math.Random r) make;
-  const Lesson(this.id, this.title, this.tip, this.make);
+  const Lesson(this.id, this.ruTitle, this.ruTip, this.make);
+  String get title => tr(ruTitle);
+  String get tip => tr(ruTip);
 }
 
 class Unit {
-  final String title, subtitle;
+  final String ruTitle, ruSubtitle;
   final List<Lesson> lessons;
-  const Unit(this.title, this.subtitle, this.lessons);
+  const Unit(this.ruTitle, this.ruSubtitle, this.lessons);
+  String get title => tr(ruTitle);
+  String get subtitle => tr(ruSubtitle);
 }
 
 class Track {
-  final String id, title;
+  final String id, ruTitle;
   final List<Unit> units;
-  const Track(this.id, this.title, this.units);
+  const Track(this.id, this.ruTitle, this.units);
+  String get title => tr(ruTitle);
   List<Lesson> get lessons => [for (final u in units) ...u.lessons];
 }
 
@@ -112,12 +119,12 @@ int _rand(math.Random r, int lo, int hi) => lo + r.nextInt(hi - lo + 1);
 // ---------- lesson builders ----------
 Lesson _numbers(String id, String title, String tip, int lo, int hi, int rods, {String? teach}) => Lesson(id, title, tip, (r) {
       final out = <Ex>[];
-      if (teach != null) out.add(Ex(ExKind.teach, title: title, text: teach, rods: rods, value: _rand(r, lo, hi), showDigits: true));
+      if (teach != null) out.add(Ex(ExKind.teach, title: tr(title), text: tr(teach), rods: rods, value: _rand(r, lo, hi), showDigits: true));
       for (var i = 0; i < 9; i++) {
         final n = _rand(r, lo, hi);
         out.add(i.isEven
-            ? Ex(ExKind.setAbacus, prompt: 'Покажи на абакусе число $n', answer: n, rods: rods, showDigits: i < 2)
-            : Ex(ExKind.readAbacus, prompt: 'Какое число на абакусе?', answer: n, rods: rods, value: n, options: _opts(r, n)));
+            ? Ex(ExKind.setAbacus, prompt: tr('Покажи на абакусе число {n}', {'n': n}), answer: n, rods: rods, showDigits: i < 2)
+            : Ex(ExKind.readAbacus, prompt: tr('Какое число на абакусе?'), answer: n, rods: rods, value: n, options: _opts(r, n)));
       }
       return out;
     });
@@ -125,7 +132,7 @@ Lesson _numbers(String id, String title, String tip, int lo, int hi, int rods, {
 Lesson _calc(String id, String title, String tip, {required Set<F> allowed, required F focus, bool plus = true, bool minus = false, int steps = 2, int max = 9, String? teach, int mentalTail = 0}) =>
     Lesson(id, title, tip, (r) {
       final out = <Ex>[];
-      if (teach != null) out.add(Ex(ExKind.teach, title: title, text: teach));
+      if (teach != null) out.add(Ex(ExKind.teach, title: tr(title), text: tr(teach)));
       final rods = max > 9 ? 2 : 1;
       for (var i = 0; i < 8; i++) {
         final c = chain(r, allowed: allowed, focus: focus, steps: i < 3 ? 1 : steps, plus: plus, minus: minus, max: max);
@@ -141,7 +148,7 @@ Lesson _calc(String id, String title, String tip, {required Set<F> allowed, requ
 
 Lesson _twoDigit(String id, String title, String tip, {bool plus = true, bool minus = false, String? teach}) => Lesson(id, title, tip, (r) {
       final out = <Ex>[];
-      if (teach != null) out.add(Ex(ExKind.teach, title: title, text: teach));
+      if (teach != null) out.add(Ex(ExKind.teach, title: tr(title), text: tr(teach)));
       for (var i = 0; i < 8; i++) {
         int a, b;
         final sub = minus && (!plus || r.nextBool());
@@ -159,7 +166,7 @@ Lesson _twoDigit(String id, String title, String tip, {bool plus = true, bool mi
 
 Lesson _flash(String id, String title, String tip, {int count = 2, bool two = false, Set<F> allowed = const {F.direct}, double interval = 1.2, String? teach}) => Lesson(id, title, tip, (r) {
       final out = <Ex>[];
-      if (teach != null) out.add(Ex(ExKind.teach, title: title, text: teach));
+      if (teach != null) out.add(Ex(ExKind.teach, title: tr(title), text: tr(teach)));
       for (var i = 0; i < 7; i++) {
         List<int> nums;
         if (two) {
@@ -174,7 +181,7 @@ Lesson _flash(String id, String title, String tip, {int count = 2, bool two = fa
         } else {
           nums = chain(r, allowed: allowed, focus: allowed.contains(F.ten) ? F.ten : allowed.contains(F.five) ? F.five : F.direct, steps: count - 1, minus: count > 2, max: allowed.contains(F.ten) ? 99 : 9);
         }
-        out.add(Ex(ExKind.flash, prompt: 'Запомни и сложи', numbers: nums, answer: sum(nums), interval: interval - i * .03));
+        out.add(Ex(ExKind.flash, prompt: tr('Запомни и сложи'), numbers: nums, answer: sum(nums), interval: interval - i * .03));
       }
       return out;
     });
@@ -182,7 +189,7 @@ Lesson _flash(String id, String title, String tip, {int count = 2, bool two = fa
 // Mental tricks: a teach card with the rule and a worked example, then 8 questions (keypad and choice).
 Lesson _trick(String id, String title, String tip, String rule, (String, int) Function(math.Random r) q) => Lesson(id, title, tip, (r) {
       final ex = q(r);
-      final out = <Ex>[Ex(ExKind.teach, title: title, text: '$rule\n\nПример: ${ex.$1} = ${ex.$2}')];
+      final out = <Ex>[Ex(ExKind.teach, title: tr(title), text: '${tr(rule)}\n\n${tr('Пример:')} ${ex.$1} = ${ex.$2}')];
       for (var i = 0; i < 8; i++) {
         final (p, a) = q(r);
         out.add(i % 3 == 2 ? Ex(ExKind.choice, prompt: '$p = ?', answer: a, options: _opts(r, a)) : Ex(ExKind.mental, prompt: '$p = ?', answer: a));

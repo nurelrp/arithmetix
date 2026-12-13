@@ -7,12 +7,13 @@ import 'package:material_ui/material_ui.dart';
 import 'abacus.dart';
 import 'cloud.dart';
 import 'course.dart';
+import 'i18n.dart';
 import 'karen.dart';
 import 'save.dart';
 import 'sound.dart';
 import 'theme.dart';
 
-const _praise = ['Отлично!', 'Верно!', 'Супер!', 'Так держать!', 'Молодец!', 'Точно в цель!', 'Здорово!'];
+List<String> get _praise => [for (final p in [tr('Отлично!'), tr('Верно!'), tr('Супер!'), tr('Так держать!'), tr('Молодец!'), tr('Точно в цель!'), tr('Здорово!')]) tr(p)];
 
 class LessonScreen extends StatefulWidget {
   final Lesson lesson;
@@ -135,14 +136,14 @@ class _LessonScreenState extends State<LessonScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Karen(size: 120, mood: Mood.sad),
             const SizedBox(height: 12),
-            Text('Жизни закончились', style: tx(24, w: FontWeight.w900)),
+            Text(tr('Жизни закончились'), style: tx(24, w: FontWeight.w900)),
             const SizedBox(height: 8),
-            Text('Новая жизнь появится через $heartMinutes минут. Отдохни немного — и продолжим!', textAlign: TextAlign.center, style: tx(16, w: FontWeight.w700, color: C.mut, h: 1.35)),
+            Text(tr('Новая жизнь появится через {n} минут. Отдохни немного — и продолжим!', {'n': heartMinutes}), textAlign: TextAlign.center, style: tx(16, w: FontWeight.w700, color: C.mut, h: 1.35)),
             const SizedBox(height: 18),
             if (save.gems >= 50)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: BigButton('Восстановить за 50 ◆', color: C.gold, edge: C.goldD, onTap: () {
+                child: BigButton(tr('Восстановить за 50 ◆'), color: C.gold, edge: C.goldD, onTap: () {
                   save.gems -= 50;
                   save.hearts = maxHearts;
                   save.heartsAt = 0;
@@ -151,7 +152,7 @@ class _LessonScreenState extends State<LessonScreen> {
                   next();
                 }),
               ),
-            BigButton('Выйти', onTap: () {
+            BigButton(tr('Выйти'), onTap: () {
               Navigator.pop(c);
               Navigator.pop(context);
             }),
@@ -171,13 +172,13 @@ class _LessonScreenState extends State<LessonScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Karen(size: 110, mood: Mood.sad),
             const SizedBox(height: 10),
-            Text('Уже уходишь?', style: tx(24, w: FontWeight.w900)),
+            Text(tr('Уже уходишь?'), style: tx(24, w: FontWeight.w900)),
             const SizedBox(height: 6),
-            Text('Прогресс этого урока не сохранится.', textAlign: TextAlign.center, style: tx(16, w: FontWeight.w700, color: C.mut)),
+            Text(tr('Прогресс этого урока не сохранится.'), textAlign: TextAlign.center, style: tx(16, w: FontWeight.w700, color: C.mut)),
             const SizedBox(height: 18),
-            BigButton('Продолжить урок', onTap: () => Navigator.pop(c, false)),
+            BigButton(tr('Продолжить урок'), onTap: () => Navigator.pop(c, false)),
             const SizedBox(height: 10),
-            TextButton(onPressed: () => Navigator.pop(c, true), child: Text('ВЫЙТИ', style: tx(16, w: FontWeight.w900, color: C.red))),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('ВЫЙТИ'), style: tx(16, w: FontWeight.w900, color: C.red))),
           ]),
         ),
       ),
@@ -238,7 +239,7 @@ class _LessonScreenState extends State<LessonScreen> {
     switch (e.kind) {
       case ExKind.teach:
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _label('Новое правило'),
+          _label(tr('Новое правило')),
           _q(e.title, size: 28),
           const SizedBox(height: 16),
           KarenSays(e.text, mood: Mood.wave, size: 104),
@@ -247,7 +248,7 @@ class _LessonScreenState extends State<LessonScreen> {
       case ExKind.setAbacus || ExKind.calcAbacus:
         final calc = e.kind == ExKind.calcAbacus;
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _label(calc ? 'Посчитай на абакусе' : 'Абакус'),
+          _label(calc ? tr('Посчитай на абакусе') : tr('Абакус')),
           _q(calc ? e.prompt : e.prompt, size: calc ? 34 : 26),
           if (i < 2 || calc && i < 3) Padding(padding: const EdgeInsets.only(top: 14), child: KarenSays(widget.lesson.tip, size: 70, mood: Mood.think)),
           const SizedBox(height: 22),
@@ -275,11 +276,11 @@ class _LessonScreenState extends State<LessonScreen> {
                           abacus = 0;
                         }),
                     icon: const Icon(Icons.refresh_rounded, color: C.mut),
-                    label: Text('Сбросить', style: tx(16, w: FontWeight.w800, color: C.mut)))),
+                    label: Text(tr('Сбросить'), style: tx(16, w: FontWeight.w800, color: C.mut)))),
         ]);
       case ExKind.readAbacus:
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _label('Прочитай абакус'),
+          _label(tr('Прочитай абакус')),
           _q(e.prompt),
           const SizedBox(height: 20),
           Center(child: SizedBox(height: 210, child: Abacus(rods: e.rods, value: e.value, readOnly: true))),
@@ -288,7 +289,7 @@ class _LessonScreenState extends State<LessonScreen> {
         ]);
       case ExKind.choice:
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _label('Выбери ответ'),
+          _label(tr('Выбери ответ')),
           const SizedBox(height: 10),
           Center(child: _q(e.prompt, size: 40)),
           const SizedBox(height: 26),
@@ -296,7 +297,7 @@ class _LessonScreenState extends State<LessonScreen> {
         ]);
       case ExKind.mental:
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _label('Посчитай в уме'),
+          _label(tr('Посчитай в уме')),
           const SizedBox(height: 10),
           Center(child: _q(e.prompt, size: 40)),
           const SizedBox(height: 18),
@@ -306,14 +307,14 @@ class _LessonScreenState extends State<LessonScreen> {
         ]);
       case ExKind.flash:
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _label('Флеш-счёт'),
-          _q(flashStep < 0 ? 'Числа появятся по одному. Сложи их в уме' : flashStep < e.numbers.length ? 'Считай…' : 'Сколько получилось?', size: 24),
+          _label(tr('Флеш-счёт')),
+          _q(flashStep < 0 ? tr('Числа появятся по одному. Сложи их в уме') : flashStep < e.numbers.length ? tr('Считай…') : tr('Сколько получилось?'), size: 24),
           const SizedBox(height: 20),
           SizedBox(
             height: 190,
             child: Center(
               child: flashStep < 0
-                  ? Chunky(onTap: startFlash, color: C.gold, edge: C.goldD, padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 18), child: const Text('НАЧАТЬ'))
+                  ? Chunky(onTap: startFlash, color: C.gold, edge: C.goldD, padding: EdgeInsets.symmetric(horizontal: 36, vertical: 18), child: Text(tr('НАЧАТЬ')))
                   : flashStep < e.numbers.length
                       ? TweenAnimationBuilder<double>(
                           key: ValueKey(flashStep),
@@ -404,7 +405,7 @@ class _LessonScreenState extends State<LessonScreen> {
       final flashWait = ex.kind == ExKind.flash && flashStep < ex.numbers.length;
       return Padding(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 18),
-        child: BigButton(teach ? 'Понятно' : 'Проверить', onTap: flashWait || !canCheck ? null : check),
+        child: BigButton(teach ? tr('Понятно') : tr('Проверить'), onTap: flashWait || !canCheck ? null : check),
       );
     }
     final ans = ex.answer;
@@ -419,14 +420,14 @@ class _LessonScreenState extends State<LessonScreen> {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(r ? _praise[(i + solved) % _praise.length] : 'Правильный ответ: $ans', style: tx(22, w: FontWeight.w900, color: r ? C.greenD : C.redD)),
+              Text(r ? _praise[(i + solved) % _praise.length] : tr('Правильный ответ: {a}', {'a': ans}), style: tx(22, w: FontWeight.w900, color: r ? C.greenD : C.redD)),
               if (!r) Text(tip, style: tx(15, w: FontWeight.w700, color: C.redD, h: 1.3)),
-              if (!r) Text('Этот пример вернётся в конце урока.', style: tx(13, w: FontWeight.w700, color: C.redD.withValues(alpha: .75))),
+              if (!r) Text(tr('Этот пример вернётся в конце урока.'), style: tx(13, w: FontWeight.w700, color: C.redD.withValues(alpha: .75))),
             ]),
           ),
         ]),
         const SizedBox(height: 12),
-        BigButton('Продолжить', color: r ? C.green : C.red, edge: r ? C.greenD : C.redD, onTap: next),
+        BigButton(tr('Продолжить'), color: r ? C.green : C.red, edge: r ? C.greenD : C.redD, onTap: next),
       ]),
     );
   }
@@ -466,14 +467,14 @@ class ResultScreen extends StatelessWidget {
             const Spacer(),
             const Karen(size: 190, mood: Mood.cheer),
             const SizedBox(height: 18),
-            Text('Урок пройден!', style: tx(34, w: FontWeight.w900, color: C.gold)),
+            Text(tr('Урок пройден!'), style: tx(34, w: FontWeight.w900, color: C.gold)),
             const SizedBox(height: 6),
-            Text(accuracy == 100 ? 'Без единой ошибки. Карэн гордится тобой!' : 'Ошибки — это часть учёбы. Ты справился!', textAlign: TextAlign.center, style: tx(17, w: FontWeight.w700, color: C.mut)),
+            Text(accuracy == 100 ? tr('Без единой ошибки. Карэн гордится тобой!') : tr('Ошибки — это часть учёбы. Ты справился!'), textAlign: TextAlign.center, style: tx(17, w: FontWeight.w700, color: C.mut)),
             const SizedBox(height: 26),
             Row(children: [
-              card('Опыт', '+$xp', C.gold, Icons.bolt_rounded),
-              card('Точность', '$accuracy%', C.green, Icons.track_changes_rounded),
-              card('Время', '$m:${s.toString().padLeft(2, '0')}', C.p, Icons.timer_rounded),
+              card(tr('Опыт'), '+$xp', C.gold, Icons.bolt_rounded),
+              card(tr('Точность'), '$accuracy%', C.green, Icons.track_changes_rounded),
+              card(tr('Время'), '$m:${s.toString().padLeft(2, '0')}', C.p, Icons.timer_rounded),
             ]),
             if (streakUp) ...[
               const SizedBox(height: 18),
@@ -483,12 +484,12 @@ class ResultScreen extends StatelessWidget {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.local_fire_department_rounded, color: C.flame, size: 30),
                   const SizedBox(width: 8),
-                  Flexible(child: Text('Серия: ${save.streak} ${_days(save.streak)} подряд!', style: tx(18, w: FontWeight.w900, color: C.flame))),
+                  Flexible(child: Text(tr('Серия: {n} {d} подряд!', {'n': save.streak, 'd': daysWord(save.streak)}), style: tx(18, w: FontWeight.w900, color: C.flame))),
                 ]),
               ),
             ],
             const Spacer(),
-            BigButton('Продолжить', onTap: () => Navigator.pop(context)),
+            BigButton(tr('Продолжить'), onTap: () => Navigator.pop(context)),
           ]),
         ),
       ),
@@ -496,11 +497,3 @@ class ResultScreen extends StatelessWidget {
   }
 }
 
-String _days(int n) {
-  final a = n % 10, b = n % 100;
-  if (a == 1 && b != 11) return 'день';
-  if (a >= 2 && a <= 4 && (b < 12 || b > 14)) return 'дня';
-  return 'дней';
-}
-
-String daysWord(int n) => _days(n);

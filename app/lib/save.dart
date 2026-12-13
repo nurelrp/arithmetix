@@ -21,6 +21,7 @@ class Save {
   int heartsAt = 0; // ms when the next heart started to refill
   bool sound = true, onboarded = false;
   String name = '';
+  String lang = ''; // ru / ky / en; empty until chosen (device setting, not synced)
   // account
   String access = '', refresh = '', userId = '', email = '';
   int expiresAt = 0;
@@ -40,7 +41,7 @@ class Save {
         'xp': xp, 'gems': gems, 'streak': streak, 'bestStreak': bestStreak, 'hearts': hearts, 'heartsAt': heartsAt,
         'dailyGoal': dailyGoal, 'lessons': lessons, 'perfect': perfect, 'weekXp': weekXp, 'week': week,
         'todayXp': todayXp, 'today': today, 'lastDay': lastDay, 'sound': sound, 'onboarded': onboarded, 'name': name, 'updated': updated,
-        if (withAccount) ...{'access': access, 'refresh': refresh, 'userId': userId, 'email': email, 'expiresAt': expiresAt},
+        if (withAccount) ...{'lang': lang, 'access': access, 'refresh': refresh, 'userId': userId, 'email': email, 'expiresAt': expiresAt},
       };
 
   void fromJson(Map<String, dynamic> j, {bool withAccount = false}) {
@@ -66,6 +67,7 @@ class Save {
     name = s('name');
     updated = i('updated');
     if (withAccount) {
+      lang = s('lang');
       access = s('access');
       refresh = s('refresh');
       userId = s('userId');

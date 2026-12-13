@@ -7,6 +7,7 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'cloud.dart';
 import 'course.dart';
+import 'i18n.dart';
 import 'karen.dart';
 import 'lesson_screen.dart';
 import 'save.dart';
@@ -18,6 +19,7 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   usePathUrlStrategy(); // web: the address fragment is left for the email link, not used for routes
   await save.load();
+  appLang.value = save.lang.isEmpty ? deviceLang() : langFromCode(save.lang);
   sfx.on = save.sound;
   // web: opened from the confirmation email → sign in with the session from the link
   String? linkResult;
@@ -25,7 +27,7 @@ Future<void> main() async {
     linkResult = await sessionFromLink(Uri.base.fragment);
     if (linkResult != null) SystemNavigator.routeInformationUpdated(uri: Uri.parse('/'), replace: true);
   }
-  runApp(ArithmetixApp(message: linkResult == '' ? 'Почта подтверждена! Добро пожаловать в лигу.' : linkResult));
+  runApp(ArithmetixApp(message: linkResult == '' ? tr('Почта подтверждена! Добро пожаловать в лигу.') : linkResult));
   if (save.signedIn && linkResult == null) unawaited(pullAndMerge().catchError((_) {}));
 }
 
@@ -33,7 +35,9 @@ class ArithmetixApp extends StatelessWidget {
   final String? message; // shown once at start (e.g. after the email link)
   const ArithmetixApp({super.key, this.message});
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ValueListenableBuilder<Lang>(
+      valueListenable: appLang,
+      builder: (_, _, _) => MaterialApp(
         title: 'Arithmetix',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(fontFamily: 'Nunito', colorScheme: ColorScheme.fromSeed(seedColor: C.p), scaffoldBackgroundColor: C.bg, useMaterial3: true),
@@ -45,7 +49,32 @@ class ArithmetixApp extends StatelessWidget {
           }
           return save.onboarded ? const Home() : const Welcome();
         }),
-      );
+      ));
+}
+
+void setLang(Lang l) {
+  save.lang = l.name;
+  save.store(touch: false);
+  appLang.value = l;
+}
+
+// Русский · Кыргызча · English — the language switch on the first screen and in the profile.
+class LangPicker extends StatelessWidget {
+  const LangPicker({super.key});
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
+        for (final l in Lang.values)
+          Chunky(
+            onTap: () => setLang(l),
+            color: lang == l ? C.light : Colors.white,
+            edge: lang == l ? C.p : C.line,
+            border: lang == l ? C.p : C.line,
+            depth: 3,
+            radius: 14,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Text(langNames[l]!, style: tx(15, w: FontWeight.w900, color: lang == l ? C.pd : C.ink)),
+          ),
+      ]);
 }
 
 void toast(BuildContext context, String text) {
@@ -78,14 +107,16 @@ class _WelcomeState extends State<Welcome> {
   Widget build(BuildContext context) {
     final pages = [
       Column(children: [
+        const SizedBox(height: 4),
+        const LangPicker(),
         const Spacer(),
         const Karen(size: 210, mood: Mood.wave),
         const SizedBox(height: 22),
-        Text('Привет! Я Карэн', style: tx(32, w: FontWeight.w900)),
+        Text(tr('Привет! Я Карэн'), style: tx(32, w: FontWeight.w900)),
         const SizedBox(height: 10),
-        Text('Научу тебя считать в уме быстрее калькулятора — на абакусе и без него. По 5 минут в день.', textAlign: TextAlign.center, style: tx(18, w: FontWeight.w700, color: C.mut, h: 1.35)),
+        Text(tr('Научу тебя считать в уме быстрее калькулятора — на абакусе и без него. По 5 минут в день.'), textAlign: TextAlign.center, style: tx(18, w: FontWeight.w700, color: C.mut, h: 1.35)),
         const Spacer(),
-        BigButton('Начать', onTap: () => setState(() => step = 1)),
+        BigButton(tr('Начать'), onTap: () => setState(() => step = 1)),
         const SizedBox(height: 12),
         TextButton(
             onPressed: () async {
@@ -96,28 +127,28 @@ class _WelcomeState extends State<Welcome> {
                 Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const Home()));
               }
             },
-            child: Text('У МЕНЯ УЖЕ ЕСТЬ АККАУНТ', style: tx(16, w: FontWeight.w900, color: C.p))),
+            child: Text(tr('У МЕНЯ УЖЕ ЕСТЬ АККАУНТ'), style: tx(16, w: FontWeight.w900, color: C.p))),
       ]),
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const SizedBox(height: 20),
-        const KarenSays('Как тебя зовут? Так ты будешь видеть себя в лиге.', mood: Mood.idle),
+        KarenSays(tr('Как тебя зовут? Так ты будешь видеть себя в лиге.'), mood: Mood.idle),
         const SizedBox(height: 26),
         TextField(
           controller: name,
           maxLength: 16,
           textCapitalization: TextCapitalization.words,
           style: tx(22, w: FontWeight.w800),
-          decoration: InputDecoration(hintText: 'Имя', filled: true, fillColor: C.light, border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none)),
+          decoration: InputDecoration(hintText: tr('Имя'), filled: true, fillColor: C.light, border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none)),
           onChanged: (_) => setState(() {}),
         ),
         const Spacer(),
-        BigButton('Дальше', onTap: name.text.trim().length >= 2 ? () => setState(() => step = 2) : null),
+        BigButton(tr('Дальше'), onTap: name.text.trim().length >= 2 ? () => setState(() => step = 2) : null),
       ]),
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const SizedBox(height: 20),
-        const KarenSays('Сколько заниматься каждый день?', mood: Mood.think),
+        KarenSays(tr('Сколько заниматься каждый день?'), mood: Mood.think),
         const SizedBox(height: 22),
-        for (final (g, t, d) in const [(10, 'Легко', '5 минут'), (20, 'Нормально', '10 минут'), (30, 'Серьёзно', '15 минут'), (50, 'Интенсивно', '20 минут')])
+        for (final (g, t, d) in [(10, tr('Легко'), tr('5 минут')), (20, tr('Нормально'), tr('10 минут')), (30, tr('Серьёзно'), tr('15 минут')), (50, tr('Интенсивно'), tr('20 минут'))])
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Chunky(
@@ -134,7 +165,7 @@ class _WelcomeState extends State<Welcome> {
             ),
           ),
         const Spacer(),
-        BigButton('Поехали!', onTap: go),
+        BigButton(tr('Поехали!'), onTap: go),
       ]),
     ];
     return Scaffold(body: SafeArea(child: Padding(padding: const EdgeInsets.all(24), child: AnimatedSwitcher(duration: const Duration(milliseconds: 250), child: KeyedSubtree(key: ValueKey(step), child: pages[step])))));
@@ -186,7 +217,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line, width: 2))),
         child: SafeArea(
           child: Row(children: [
-            for (final (k, icon, label) in const [(0, Icons.school_rounded, 'Учёба'), (1, Icons.emoji_events_rounded, 'Лига'), (2, Icons.person_rounded, 'Профиль')])
+            for (final (k, icon, label) in [(0, Icons.school_rounded, tr('Учёба')), (1, Icons.emoji_events_rounded, tr('Лига')), (2, Icons.person_rounded, tr('Профиль'))])
               Expanded(
                 child: InkWell(
                   onTap: () {
@@ -234,7 +265,7 @@ class _LearnTabState extends State<LearnTab> {
     save.tick();
     if (save.hearts <= 0) {
       final w = save.nextHeart;
-      toast(context, 'Жизни закончились. Новая через ${w.inMinutes + 1} мин.');
+      toast(context, tr('Жизни закончились. Новая через {n} мин.', {'n': w.inMinutes + 1}));
       return;
     }
     sfx.tap();
@@ -254,9 +285,9 @@ class _LearnTabState extends State<LearnTab> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(l.title, style: tx(24, w: FontWeight.w900, color: Colors.white)),
           const SizedBox(height: 6),
-          Text(done ? 'Пройден. Повтори, чтобы закрепить: +10 опыта' : 'Новый урок: +10 опыта', style: tx(16, w: FontWeight.w700, color: Colors.white.withValues(alpha: .85))),
+          Text(done ? tr('Пройден. Повтори, чтобы закрепить: +10 опыта') : tr('Новый урок: +10 опыта'), style: tx(16, w: FontWeight.w700, color: Colors.white.withValues(alpha: .85))),
           const SizedBox(height: 18),
-          BigButton(done ? 'Повторить' : 'Начать', color: Colors.white, edge: const Color(0xFFD9D2FF), textColor: C.p, onTap: () {
+          BigButton(done ? tr('Повторить') : tr('Начать'), color: Colors.white, edge: const Color(0xFFD9D2FF), textColor: C.p, onTap: () {
             Navigator.pop(c);
             open(l);
           }),
@@ -279,7 +310,7 @@ class _LearnTabState extends State<LearnTab> {
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         decoration: BoxDecoration(color: C.p, borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: C.pd, offset: Offset(0, 5))]),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Раздел ${t.units.indexOf(u) + 1}'.toUpperCase(), style: tx(13, w: FontWeight.w900, color: Colors.white.withValues(alpha: .8), ls: .7)),
+          Text(tr('Раздел {n}', {'n': t.units.indexOf(u) + 1}).toUpperCase(), style: tx(13, w: FontWeight.w900, color: Colors.white.withValues(alpha: .8), ls: .7)),
           Text(u.title, style: tx(21, w: FontWeight.w900, color: Colors.white)),
           Text(u.subtitle, style: tx(14, w: FontWeight.w700, color: Colors.white.withValues(alpha: .85))),
         ]),
@@ -295,7 +326,7 @@ class _LearnTabState extends State<LearnTab> {
           child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
             Transform.translate(
               offset: Offset(dx, 0),
-              child: _Node(done: done, now: isNow, onTap: open ? () => sheet(l, done) : () => toast(context, 'Сначала пройди предыдущие уроки')),
+              child: _Node(done: done, now: isNow, onTap: open ? () => sheet(l, done) : () => toast(context, tr('Сначала пройди предыдущие уроки'))),
             ),
             if (isNow)
               Positioned(
@@ -311,7 +342,7 @@ class _LearnTabState extends State<LearnTab> {
       }
     }
     if (current < 0) {
-      children.add(Padding(padding: const EdgeInsets.all(24), child: KarenSays('Ты прошёл весь курс «${t.title}»! Повторяй уроки, чтобы не забыть.', mood: Mood.cheer)));
+      children.add(Padding(padding: const EdgeInsets.all(24), child: KarenSays(tr('Ты прошёл весь курс «{t}»! Повторяй уроки, чтобы не забыть.', {'t': t.title}), mood: Mood.cheer)));
     }
     return Column(children: [
       topBar(),
@@ -424,8 +455,8 @@ class _LeagueTabState extends State<LeagueTab> {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Лига недели', style: tx(26, w: FontWeight.w900)),
-              Text('Итоги через $left ${daysWord(left)}. Опыт за уроки — очки в лиге.', style: tx(14, w: FontWeight.w700, color: C.mut)),
+              Text(tr('Лига недели'), style: tx(26, w: FontWeight.w900)),
+              Text(tr('Итоги через {n} {d}. Опыт за уроки — очки в лиге.', {'n': left, 'd': daysWord(left)}), style: tx(14, w: FontWeight.w700, color: C.mut)),
             ]),
           ),
         ]),
@@ -434,9 +465,9 @@ class _LeagueTabState extends State<LeagueTab> {
         Padding(
           padding: const EdgeInsets.all(20),
           child: Column(children: [
-            const KarenSays('Войди или создай аккаунт, чтобы попасть в лигу и сохранить прогресс в облаке.', mood: Mood.wave),
+            KarenSays(tr('Войди или создай аккаунт, чтобы попасть в лигу и сохранить прогресс в облаке.'), mood: Mood.wave),
             const SizedBox(height: 16),
-            BigButton('Войти или создать аккаунт', onTap: () async {
+            BigButton(tr('Войти или создать аккаунт'), onTap: () async {
               await Navigator.push(context, MaterialPageRoute(builder: (_) => const AuthScreen()));
               if (mounted) load();
             }),
@@ -451,10 +482,10 @@ class _LeagueTabState extends State<LeagueTab> {
             builder: (_, s) {
               if (s.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator(color: C.p));
               if (s.hasError) {
-                return ListView(children: const [Padding(padding: EdgeInsets.all(24), child: KarenSays('Не получилось загрузить лигу. Проверь интернет и потяни вниз, чтобы обновить.', mood: Mood.sad))]);
+                return ListView(children: [Padding(padding: EdgeInsets.all(24), child: KarenSays(tr('Не получилось загрузить лигу. Проверь интернет и потяни вниз, чтобы обновить.'), mood: Mood.sad))]);
               }
               final l = s.data!;
-              if (l.isEmpty) return ListView(children: const [Padding(padding: EdgeInsets.all(24), child: KarenSays('На этой неделе пока никто не набрал опыт. Пройди урок — и будешь первым!', mood: Mood.think))]);
+              if (l.isEmpty) return ListView(children: [Padding(padding: EdgeInsets.all(24), child: KarenSays(tr('На этой неделе пока никто не набрал опыт. Пройди урок — и будешь первым!'), mood: Mood.think))]);
               return ListView.builder(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
                 itemCount: l.length,
@@ -471,7 +502,7 @@ class _LeagueTabState extends State<LeagueTab> {
                       const SizedBox(width: 8),
                       CircleAvatar(radius: 20, backgroundColor: C.p.withValues(alpha: .15), child: Text(r.name.isEmpty ? '?' : r.name.characters.first.toUpperCase(), style: tx(18, w: FontWeight.w900, color: C.p))),
                       const SizedBox(width: 12),
-                      Expanded(child: Text(me ? '${r.name} (ты)' : r.name, overflow: TextOverflow.ellipsis, style: tx(17, w: FontWeight.w800))),
+                      Expanded(child: Text(me ? tr('{name} (ты)', {'name': r.name}) : r.name, overflow: TextOverflow.ellipsis, style: tx(17, w: FontWeight.w800))),
                       Text('${r.xp} XP', style: tx(17, w: FontWeight.w900, color: C.mut)),
                     ]),
                   );
@@ -515,37 +546,42 @@ class _ProfileTabState extends State<ProfileTab> {
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(save.name.isEmpty ? 'Ученик' : save.name, style: tx(26, w: FontWeight.w900)),
-            Text('Уровень ${save.level} · ${save.signedIn ? save.email : 'без аккаунта'}', style: tx(14, w: FontWeight.w700, color: C.mut)),
+            Text(save.name.isEmpty ? tr('Ученик') : save.name, style: tx(26, w: FontWeight.w900)),
+            Text(tr('Уровень {n} · {a}', {'n': save.level, 'a': save.signedIn ? save.email : tr('без аккаунта')}), style: tx(14, w: FontWeight.w700, color: C.mut)),
           ]),
         ),
       ]),
       const SizedBox(height: 16),
-      Text('Цель на сегодня', style: tx(20, w: FontWeight.w900)),
+      Text(tr('Цель на сегодня'), style: tx(20, w: FontWeight.w900)),
       const SizedBox(height: 8),
       ClipRRect(borderRadius: BorderRadius.circular(10), child: LinearProgressIndicator(value: goal, minHeight: 18, backgroundColor: C.line, color: C.gold)),
       const SizedBox(height: 4),
-      Text('${save.todayXp} из ${save.dailyGoal} XP', style: tx(14, w: FontWeight.w800, color: C.mut)),
+      Text(tr('{a} из {b} XP', {'a': save.todayXp, 'b': save.dailyGoal}), style: tx(14, w: FontWeight.w800, color: C.mut)),
       const SizedBox(height: 18),
-      Text('Статистика', style: tx(20, w: FontWeight.w900)),
+      Text(tr('Статистика'), style: tx(20, w: FontWeight.w900)),
       const SizedBox(height: 6),
-      Row(children: [stat(Icons.local_fire_department_rounded, C.flame, '${save.streak}', 'серия дней'), stat(Icons.bolt_rounded, C.gold, '${save.xp}', 'всего опыта')]),
-      Row(children: [stat(Icons.school_rounded, C.p, '${save.lessons}', 'уроков'), stat(Icons.verified_rounded, C.green, '${save.perfect}', 'без ошибок')]),
-      Row(children: [stat(Icons.whatshot_rounded, C.red, '${save.bestStreak}', 'лучшая серия'), stat(Icons.diamond_rounded, const Color(0xFF3AA0FF), '${save.gems}', 'кристаллов')]),
+      Row(children: [stat(Icons.local_fire_department_rounded, C.flame, '${save.streak}', tr('серия дней')), stat(Icons.bolt_rounded, C.gold, '${save.xp}', tr('всего опыта'))]),
+      Row(children: [stat(Icons.school_rounded, C.p, '${save.lessons}', tr('уроков')), stat(Icons.verified_rounded, C.green, '${save.perfect}', tr('без ошибок'))]),
+      Row(children: [stat(Icons.whatshot_rounded, C.red, '${save.bestStreak}', tr('лучшая серия')), stat(Icons.diamond_rounded, const Color(0xFF3AA0FF), '${save.gems}', tr('кристаллов'))]),
       const SizedBox(height: 18),
-      Text('Настройки', style: tx(20, w: FontWeight.w900)),
+      Text(tr('Настройки'), style: tx(20, w: FontWeight.w900)),
+      const SizedBox(height: 8),
+      Text(tr('Язык'), style: tx(17, w: FontWeight.w800)),
+      const SizedBox(height: 8),
+      const Align(alignment: Alignment.centerLeft, child: LangPicker()),
+      const SizedBox(height: 4),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         value: save.sound,
         activeThumbColor: C.p,
-        title: Text('Звуки', style: tx(17, w: FontWeight.w800)),
+        title: Text(tr('Звуки'), style: tx(17, w: FontWeight.w800)),
         onChanged: (v) {
           setState(() => save.sound = sfx.on = v);
           save.store();
         },
       ),
       Row(children: [
-        Expanded(child: Text('Цель на день', style: tx(17, w: FontWeight.w800))),
+        Expanded(child: Text(tr('Цель на день'), style: tx(17, w: FontWeight.w800))),
         for (final g in const [10, 20, 30, 50])
           Padding(
             padding: const EdgeInsets.only(left: 6),
@@ -564,19 +600,19 @@ class _ProfileTabState extends State<ProfileTab> {
       ]),
       const SizedBox(height: 22),
       if (!save.signedIn)
-        BigButton('Войти или создать аккаунт', onTap: () async {
+        BigButton(tr('Войти или создать аккаунт'), onTap: () async {
           await Navigator.push(context, MaterialPageRoute(builder: (_) => const AuthScreen()));
           widget.onChange();
           if (mounted) setState(() {});
         })
       else
-        BigButton('Выйти из аккаунта', color: Colors.white, edge: C.line, textColor: C.red, onTap: () async {
+        BigButton(tr('Выйти из аккаунта'), color: Colors.white, edge: C.line, textColor: C.red, onTap: () async {
           await signOut();
           widget.onChange();
           if (mounted) setState(() {});
         }),
       const SizedBox(height: 20),
-      Text('Arithmetix 1.0.1 · Карэн учит ментальной арифметике', textAlign: TextAlign.center, style: tx(13, w: FontWeight.w700, color: C.mut)),
+      Text(tr('Arithmetix {v} · Карэн учит ментальной арифметике', {'v': '1.1.0'}), textAlign: TextAlign.center, style: tx(13, w: FontWeight.w700, color: C.mut)),
     ]);
   }
 }
@@ -611,7 +647,7 @@ class _AuthScreenState extends State<AuthScreen> {
           if (mounted) Navigator.pop(context, true);
         } else {
           setState(() {
-            info = 'Мы отправили письмо на ${email.text.trim()}. Нажми на ссылку в письме — откроется сайт Arithmetix, и ты сразу войдёшь. В приложении на телефоне после этого просто войди с почтой и паролем.';
+            info = tr('Мы отправили письмо на {e}. Нажми на ссылку в письме — откроется сайт Arithmetix, и ты сразу войдёшь. В приложении на телефоне после этого просто войди с почтой и паролем.', {'e': email.text.trim()});
             login = true;
           });
         }
@@ -619,7 +655,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } on CloudError catch (e) {
       setState(() => error = e.message);
     } catch (_) {
-      setState(() => error = 'Нет связи. Проверь интернет и попробуй ещё раз');
+      setState(() => error = tr('Нет связи. Проверь интернет и попробуй ещё раз'));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -634,26 +670,26 @@ class _AuthScreenState extends State<AuthScreen> {
       appBar: AppBar(backgroundColor: Colors.white, surfaceTintColor: Colors.white, elevation: 0, iconTheme: const IconThemeData(color: C.mut)),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(22), children: [
-          KarenSays(login ? 'С возвращением! Введи почту и пароль.' : 'Создадим аккаунт: прогресс сохранится, и ты попадёшь в лигу.', mood: Mood.wave),
+          KarenSays(login ? tr('С возвращением! Введи почту и пароль.') : tr('Создадим аккаунт: прогресс сохранится, и ты попадёшь в лигу.'), mood: Mood.wave),
           const SizedBox(height: 22),
           if (!login) ...[
-            TextField(controller: name, maxLength: 16, style: tx(18), decoration: _dec('Имя в лиге'), onChanged: (_) => setState(() {})),
+            TextField(controller: name, maxLength: 16, style: tx(18), decoration: _dec(tr('Имя в лиге')), onChanged: (_) => setState(() {})),
             const SizedBox(height: 4),
           ],
-          TextField(controller: email, keyboardType: TextInputType.emailAddress, autocorrect: false, style: tx(18), decoration: _dec('Почта'), onChanged: (_) => setState(() {})),
+          TextField(controller: email, keyboardType: TextInputType.emailAddress, autocorrect: false, style: tx(18), decoration: _dec(tr('Почта')), onChanged: (_) => setState(() {})),
           const SizedBox(height: 12),
-          TextField(controller: pass, obscureText: true, style: tx(18), decoration: _dec('Пароль (минимум 6 символов)'), onChanged: (_) => setState(() {})),
+          TextField(controller: pass, obscureText: true, style: tx(18), decoration: _dec(tr('Пароль (минимум 6 символов)')), onChanged: (_) => setState(() {})),
           const SizedBox(height: 16),
           if (error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(error!, style: tx(15, w: FontWeight.w800, color: C.red))),
           if (info != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(info!, style: tx(15, w: FontWeight.w800, color: C.greenD))),
-          busy ? const Center(child: CircularProgressIndicator(color: C.p)) : BigButton(login ? 'Войти' : 'Создать аккаунт', onTap: valid ? submit : null),
+          busy ? const Center(child: CircularProgressIndicator(color: C.p)) : BigButton(login ? tr('Войти') : tr('Создать аккаунт'), onTap: valid ? submit : null),
           const SizedBox(height: 12),
           TextButton(
             onPressed: () => setState(() {
               login = !login;
               error = null;
             }),
-            child: Text(login ? 'НЕТ АККАУНТА? СОЗДАТЬ' : 'УЖЕ ЕСТЬ АККАУНТ? ВОЙТИ', style: tx(15, w: FontWeight.w900, color: C.p)),
+            child: Text(login ? tr('НЕТ АККАУНТА? СОЗДАТЬ') : tr('УЖЕ ЕСТЬ АККАУНТ? ВОЙТИ'), style: tx(15, w: FontWeight.w900, color: C.p)),
           ),
         ]),
       ),

@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'i18n.dart';
 import 'save.dart';
 
 const _url = 'https://fjlcgcxkbuggcvltvgcn.supabase.co';
@@ -31,13 +32,13 @@ dynamic _body(http.Response r) => r.body.isEmpty ? null : jsonDecode(utf8.decode
 String _authMessage(http.Response r) {
   final b = (_body(r) as Map?) ?? {};
   final m = '${b['msg'] ?? b['error_description'] ?? b['message'] ?? b['error'] ?? ''}'.toLowerCase();
-  if (m.contains('invalid login')) return 'Неверная почта или пароль';
-  if (m.contains('already registered') || m.contains('already exists')) return 'Эта почта уже зарегистрирована — войдите';
-  if (m.contains('not confirmed')) return 'Подтвердите почту: мы отправили письмо со ссылкой';
-  if (m.contains('password')) return 'Пароль слишком простой: нужно минимум 6 символов';
-  if (m.contains('email')) return 'Проверьте адрес почты';
-  if (m.contains('rate') || r.statusCode == 429) return 'Слишком много попыток, подождите минуту';
-  return 'Не получилось (${r.statusCode}). Попробуйте ещё раз';
+  if (m.contains('invalid login')) return tr('Неверная почта или пароль');
+  if (m.contains('already registered') || m.contains('already exists')) return tr('Эта почта уже зарегистрирована — войдите');
+  if (m.contains('not confirmed')) return tr('Подтвердите почту: мы отправили письмо со ссылкой');
+  if (m.contains('password')) return tr('Пароль слишком простой: нужно минимум 6 символов');
+  if (m.contains('email')) return tr('Проверьте адрес почты');
+  if (m.contains('rate') || r.statusCode == 429) return tr('Слишком много попыток, подождите минуту');
+  return tr('Не получилось ({c}). Попробуйте ещё раз', {'c': r.statusCode});
 }
 
 void _takeSession(Map b) {
@@ -57,11 +58,11 @@ Future<String?> sessionFromLink(String fragment) async {
   final q = Uri.splitQueryString(fragment);
   if (q['access_token'] == null) {
     final e = q['error_code'] ?? q['error_description'] ?? '';
-    return e.contains('expired') ? 'Ссылка из письма устарела. Войди с почтой и паролем — мы пришлём новое письмо при необходимости.' : 'Ссылка из письма не сработала. Войди с почтой и паролем.';
+    return e.contains('expired') ? tr('Ссылка из письма устарела. Войди с почтой и паролем — мы пришлём новое письмо при необходимости.') : tr('Ссылка из письма не сработала. Войди с почтой и паролем.');
   }
   try {
     final r = await http.get(Uri.parse('$_url/auth/v1/user'), headers: {'apikey': _key, 'Authorization': 'Bearer ${q['access_token']}'}).timeout(_t);
-    if (r.statusCode != 200) return 'Ссылка из письма не сработала. Войди с почтой и паролем.';
+    if (r.statusCode != 200) return tr('Ссылка из письма не сработала. Войди с почтой и паролем.');
     final u = _body(r) as Map;
     _takeSession({'access_token': q['access_token'], 'refresh_token': q['refresh_token'], 'expires_in': int.tryParse('${q['expires_in']}') ?? 3600, 'user': u});
     final metaName = '${(u['user_metadata'] as Map?)?['name'] ?? ''}'.trim();
@@ -71,7 +72,7 @@ Future<String?> sessionFromLink(String fragment) async {
     await pullAndMerge();
     return '';
   } catch (_) {
-    return 'Нет связи. Проверь интернет и войди с почтой и паролем.';
+    return tr('Нет связи. Проверь интернет и войди с почтой и паролем.');
   }
 }
 
@@ -129,7 +130,7 @@ Future<void> pushAll() async {
   await http
       .post(Uri.parse('$_url/rest/v1/arx_profiles'),
           headers: _h(auth: true, extra: up),
-          body: jsonEncode({'id': save.userId, 'name': save.name.isEmpty ? 'Ученик' : save.name, 'week': save.week, 'week_xp': save.weekXp, 'xp': save.xp, 'streak': save.streak}))
+          body: jsonEncode({'id': save.userId, 'name': save.name.isEmpty ? tr('Ученик') : save.name, 'week': save.week, 'week_xp': save.weekXp, 'xp': save.xp, 'streak': save.streak}))
       .timeout(_t);
   await http
       .post(Uri.parse('$_url/rest/v1/arx_progress'), headers: _h(auth: true, extra: up), body: jsonEncode({'id': save.userId, 'data': save.toJson(withAccount: false)}))
@@ -178,6 +179,6 @@ Future<List<LeagueRow>> league() async {
   final r = await http
       .get(Uri.parse('$_url/rest/v1/arx_profiles?select=id,name,week_xp&week=eq.${save.week}&week_xp=gt.0&order=week_xp.desc&limit=30'), headers: _h(auth: save.signedIn))
       .timeout(_t);
-  if (r.statusCode != 200) throw CloudError('Нет связи с лигой (${r.statusCode})');
+  if (r.statusCode != 200) throw CloudError(tr('Нет связи с лигой ({c})', {'c': r.statusCode}));
   return [for (final x in _body(r) as List) LeagueRow('${x['id']}', '${x['name']}', (x['week_xp'] as num).toInt())];
 }
