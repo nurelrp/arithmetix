@@ -1,7 +1,9 @@
 // Arithmetix — learn mental arithmetic with Karen the owl: a soroban course and mental tricks,
 // short lessons, hearts, XP, a daily streak and a weekly league.
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'cloud.dart';
 import 'course.dart';
@@ -14,20 +16,35 @@ import 'theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  usePathUrlStrategy(); // web: the address fragment is left for the email link, not used for routes
   await save.load();
   sfx.on = save.sound;
-  runApp(const ArithmetixApp());
-  if (save.signedIn) unawaited(pullAndMerge().catchError((_) {}));
+  // web: opened from the confirmation email → sign in with the session from the link
+  String? linkResult;
+  if (kIsWeb) {
+    linkResult = await sessionFromLink(Uri.base.fragment);
+    if (linkResult != null) SystemNavigator.routeInformationUpdated(uri: Uri.parse('/'), replace: true);
+  }
+  runApp(ArithmetixApp(message: linkResult == '' ? 'Почта подтверждена! Добро пожаловать в лигу.' : linkResult));
+  if (save.signedIn && linkResult == null) unawaited(pullAndMerge().catchError((_) {}));
 }
 
 class ArithmetixApp extends StatelessWidget {
-  const ArithmetixApp({super.key});
+  final String? message; // shown once at start (e.g. after the email link)
+  const ArithmetixApp({super.key, this.message});
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'Arithmetix',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(fontFamily: 'Nunito', colorScheme: ColorScheme.fromSeed(seedColor: C.p), scaffoldBackgroundColor: C.bg, useMaterial3: true),
-        home: save.onboarded ? const Home() : const Welcome(),
+        home: Builder(builder: (context) {
+          if (message != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) toast(context, message!);
+            });
+          }
+          return save.onboarded ? const Home() : const Welcome();
+        }),
       );
 }
 
@@ -559,7 +576,7 @@ class _ProfileTabState extends State<ProfileTab> {
           if (mounted) setState(() {});
         }),
       const SizedBox(height: 20),
-      Text('Arithmetix 1.0 · Карэн учит ментальной арифметике', textAlign: TextAlign.center, style: tx(13, w: FontWeight.w700, color: C.mut)),
+      Text('Arithmetix 1.0.1 · Карэн учит ментальной арифметике', textAlign: TextAlign.center, style: tx(13, w: FontWeight.w700, color: C.mut)),
     ]);
   }
 }
@@ -594,7 +611,7 @@ class _AuthScreenState extends State<AuthScreen> {
           if (mounted) Navigator.pop(context, true);
         } else {
           setState(() {
-            info = 'Мы отправили письмо на ${email.text.trim()}. Открой ссылку из письма, потом вернись и войди.';
+            info = 'Мы отправили письмо на ${email.text.trim()}. Нажми на ссылку в письме — откроется сайт Arithmetix, и ты сразу войдёшь. В приложении на телефоне после этого просто войди с почтой и паролем.';
             login = true;
           });
         }

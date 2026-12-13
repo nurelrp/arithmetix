@@ -9,6 +9,8 @@ import 'save.dart';
 const _url = 'https://fjlcgcxkbuggcvltvgcn.supabase.co';
 const _key = 'sb_publishable_p96mfNW9ZhmDIvI-o-AnUQ_uJuk_hom'; // public key: row level security guards the tables
 const _t = Duration(seconds: 15);
+// The confirmation email links here; the address must be in Supabase → Authentication → URL Configuration → Redirect URLs.
+const siteUrl = 'https://arithmetix-phi.vercel.app/';
 
 class CloudError implements Exception {
   final String message;
@@ -47,10 +49,36 @@ void _takeSession(Map b) {
   save.email = '${u?['email'] ?? ''}';
 }
 
+/// The link from the confirmation email opens the site with the session in the address
+/// (#access_token=…&refresh_token=…). Returns null when the address has no link data,
+/// '' when signed in, or a message when the link is broken or expired.
+Future<String?> sessionFromLink(String fragment) async {
+  if (!fragment.contains('access_token=') && !fragment.contains('error')) return null;
+  final q = Uri.splitQueryString(fragment);
+  if (q['access_token'] == null) {
+    final e = q['error_code'] ?? q['error_description'] ?? '';
+    return e.contains('expired') ? 'Ссылка из письма устарела. Войди с почтой и паролем — мы пришлём новое письмо при необходимости.' : 'Ссылка из письма не сработала. Войди с почтой и паролем.';
+  }
+  try {
+    final r = await http.get(Uri.parse('$_url/auth/v1/user'), headers: {'apikey': _key, 'Authorization': 'Bearer ${q['access_token']}'}).timeout(_t);
+    if (r.statusCode != 200) return 'Ссылка из письма не сработала. Войди с почтой и паролем.';
+    final u = _body(r) as Map;
+    _takeSession({'access_token': q['access_token'], 'refresh_token': q['refresh_token'], 'expires_in': int.tryParse('${q['expires_in']}') ?? 3600, 'user': u});
+    final metaName = '${(u['user_metadata'] as Map?)?['name'] ?? ''}'.trim();
+    if (save.name.isEmpty && metaName.length >= 2) save.name = metaName;
+    save.onboarded = true;
+    await save.store(touch: false);
+    await pullAndMerge();
+    return '';
+  } catch (_) {
+    return 'Нет связи. Проверь интернет и войди с почтой и паролем.';
+  }
+}
+
 /// Returns true when signed in right away, false when the email must be confirmed first.
 Future<bool> signUp(String email, String password, String name) async {
   final r = await http
-      .post(Uri.parse('$_url/auth/v1/signup'), headers: _h(), body: jsonEncode({'email': email, 'password': password, 'data': {'name': name}}))
+      .post(Uri.parse('$_url/auth/v1/signup?redirect_to=${Uri.encodeComponent(siteUrl)}'), headers: _h(), body: jsonEncode({'email': email, 'password': password, 'data': {'name': name}}))
       .timeout(_t);
   if (r.statusCode >= 300) throw CloudError(_authMessage(r));
   final b = _body(r) as Map;
