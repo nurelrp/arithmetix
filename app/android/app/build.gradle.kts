@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "io.github.nurelrp.arithmetix"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // flutter_local_notifications and androidx.core 1.19 need API 37 to compile against
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
