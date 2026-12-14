@@ -864,7 +864,7 @@ String parentReport() {
     tr('Рекорд «Молнии»: {n} примеров за минуту', {'n': save.blitzBest}),
     tr('Ошибок ждут повторения: {n}', {'n': save.mistakes.length}),
     '',
-    tr('Счёт в уме — {url}', {'url': siteUrl}),
+    tr('Mental Math — {url}', {'url': siteUrl}),
   ].join('\n');
 }
 

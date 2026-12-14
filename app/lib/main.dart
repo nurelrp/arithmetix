@@ -63,7 +63,7 @@ class ArithmetixApp extends StatelessWidget {
       // keyed by language: every open screen is rebuilt in the new language at once (and after signing in by a link)
       builder: (_, _) => MaterialApp(
         key: ValueKey('${appLang.value.name}/${signedInEpoch.value}'),
-        onGenerateTitle: (_) => tr('Счёт в уме'),
+        onGenerateTitle: (_) => tr('Mental Math'),
         debugShowCheckedModeBanner: false,
         theme: ThemeData(fontFamily: 'Nunito', colorScheme: ColorScheme.fromSeed(seedColor: C.p), scaffoldBackgroundColor: C.bg, useMaterial3: true),
         home: Builder(builder: (context) {
@@ -798,7 +798,7 @@ class _ProfileTabState extends State<ProfileTab> {
           subtitle: Text(save.remind ? tr('Каждый день в {t}, если ещё не занимался', {'t': timeText(save.remindAt)}) : tr('Выключено'), style: tx(13, w: FontWeight.w700, color: C.mut)),
           onChanged: (v) async {
             if (v && !await askReminderPermission()) {
-              if (context.mounted) toast(context, tr('Разреши уведомления для «Счёт в уме» в настройках телефона'));
+              if (context.mounted) toast(context, tr('Разреши уведомления для Mental Math в настройках телефона'));
               return;
             }
             setState(() => save.remind = v);
@@ -849,7 +849,7 @@ class _ProfileTabState extends State<ProfileTab> {
           if (mounted) setState(() {});
         }),
       const SizedBox(height: 20),
-      Text(tr('Счёт в уме {v} · Карэн учит ментальной арифметике', {'v': appVersion}), textAlign: TextAlign.center, style: tx(13, w: FontWeight.w700, color: C.mut)),
+      Text(tr('Mental Math {v} · Карэн учит ментальной арифметике', {'v': appVersion}), textAlign: TextAlign.center, style: tx(13, w: FontWeight.w700, color: C.mut)),
     ]);
   }
 }
@@ -905,7 +905,7 @@ class _AuthScreenState extends State<AuthScreen> {
             if (mounted) Navigator.pop(context, true);
           } else {
             setState(() {
-              info = tr('Мы отправили письмо на {e}. Нажми на ссылку в письме — откроется сайт «Счёт в уме», и ты сразу войдёшь. В приложении на телефоне после этого просто войди с почтой и паролем.', {'e': email.text.trim()});
+              info = tr('Мы отправили письмо на {e}. Нажми на ссылку в письме — откроется сайт Mental Math, и ты сразу войдёшь. В приложении на телефоне после этого просто войди с почтой и паролем.', {'e': email.text.trim()});
               login = true;
             });
           }

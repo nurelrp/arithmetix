@@ -1,6 +1,6 @@
 {
-    "name": "Счёт в уме — ментальная арифметика",
-    "short_name": "Счёт в уме",
+    "name": "Mental Math — ментальная арифметика с совой Карэн",
+    "short_name": "Mental Math",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFFFFF",
