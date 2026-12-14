@@ -39,13 +39,15 @@ const blitzSeconds = 60;
 }
 
 class BlitzScreen extends StatefulWidget {
-  const BlitzScreen({super.key});
+  final int? seed; // the weekend tournament: the same examples for everyone
+  final Future<void> Function(int score)? onDone; // and the score is sent there
+  const BlitzScreen({super.key, this.seed, this.onDone});
   @override
   State<BlitzScreen> createState() => _BlitzScreenState();
 }
 
 class _BlitzScreenState extends State<BlitzScreen> {
-  final r = math.Random();
+  late final r = math.Random(widget.seed);
   int left = blitzSeconds, score = 0, misses = 0;
   bool started = false, over = false, wrong = false;
   String input = '';
@@ -125,6 +127,7 @@ class _BlitzScreenState extends State<BlitzScreen> {
     if (score > 0) save.earn(score, gotGems: record ? 5 : 0);
     got = newAchievements();
     await save.store();
+    await widget.onDone?.call(score);
     syncSoon();
     sfx.win();
     if (mounted) setState(() => over = true);
@@ -139,7 +142,7 @@ class _BlitzScreenState extends State<BlitzScreen> {
   }
 
   Widget _intro() => Column(children: [
-        Align(alignment: Alignment.centerLeft, child: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded, color: C.mut, size: 30))),
+        Align(alignment: Alignment.centerLeft, child: IconButton(onPressed: () => Navigator.pop(context), icon: Icon(Icons.close_rounded, color: C.mut, size: 30))),
         const Spacer(),
         const Icon(Icons.flash_on_rounded, color: C.gold, size: 90),
         Text(tr('Молния'), style: tx(36, w: FontWeight.w900)),
@@ -158,7 +161,7 @@ class _BlitzScreenState extends State<BlitzScreen> {
                 _timer?.cancel();
                 Navigator.pop(context);
               },
-              icon: const Icon(Icons.close_rounded, color: C.mut, size: 30)),
+              icon: Icon(Icons.close_rounded, color: C.mut, size: 30)),
           Expanded(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
@@ -203,15 +206,15 @@ class _BlitzScreenState extends State<BlitzScreen> {
                   padding: const EdgeInsets.all(5),
                   child: Chunky(
                     onTap: () => k == '»' ? skip() : type(k),
-                    color: Colors.white,
+                    color: C.card,
                     edge: C.line,
                     border: C.line,
                     depth: 4,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     child: k == '⌫'
-                        ? const Icon(Icons.backspace_rounded, color: C.mut)
+                        ? Icon(Icons.backspace_rounded, color: C.mut)
                         : k == '»'
-                            ? const Icon(Icons.skip_next_rounded, color: C.mut)
+                            ? Icon(Icons.skip_next_rounded, color: C.mut)
                             : Text(k, style: tx(28, w: FontWeight.w900, color: C.ink)),
                   ),
                 ),
@@ -229,7 +232,7 @@ class _BlitzScreenState extends State<BlitzScreen> {
         Text(tr('Рекорд: {n} · +{xp} опыта', {'n': save.blitzBest, 'xp': score}), style: tx(16, w: FontWeight.w700, color: C.mut)),
         for (final a in got) ...[const SizedBox(height: 12), NewAchievement(a)],
         const Spacer(),
-        BigButton(tr('Ещё раз'), color: C.gold, edge: C.goldD, onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const BlitzScreen()))),
+        BigButton(tr('Ещё раз'), color: C.gold, edge: C.goldD, onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => BlitzScreen(seed: widget.seed, onDone: widget.onDone)))),
         const SizedBox(height: 10),
         TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('ГОТОВО'), style: tx(16, w: FontWeight.w900, color: C.p))),
       ]);

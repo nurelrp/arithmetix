@@ -11,6 +11,7 @@ import 'course.dart';
 import 'i18n.dart';
 import 'karen.dart';
 import 'lesson_screen.dart';
+import 'mistakes.dart' show mistakeFromJson;
 import 'save.dart';
 import 'sound.dart';
 import 'theme.dart';
@@ -70,10 +71,10 @@ Future<Map<String, Profile>> profiles(Iterable<String> ids) async {
   };
 }
 
-Widget _card({required Widget child, Color color = Colors.white, Color border = C.line}) => Container(
+Widget _card({required Widget child, Color? color, Color? border}) => Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(18), border: Border.all(color: border, width: 2)),
+      decoration: BoxDecoration(color: color ?? C.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: border ?? C.line, width: 2)),
       child: child,
     );
 
@@ -115,7 +116,7 @@ class _Loader<T> extends StatelessWidget {
 }
 
 Scaffold _page(BuildContext context, String title, Widget body) => Scaffold(
-      appBar: AppBar(backgroundColor: C.bg, surfaceTintColor: C.bg, title: Text(title, style: tx(22, w: FontWeight.w900)), leading: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.arrow_back_rounded, color: C.ink))),
+      appBar: AppBar(backgroundColor: C.bg, surfaceTintColor: C.bg, title: Text(title, style: tx(22, w: FontWeight.w900)), leading: IconButton(onPressed: () => Navigator.pop(context), icon: Icon(Icons.arrow_back_rounded, color: C.ink))),
       body: SafeArea(child: body),
     );
 
@@ -202,7 +203,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(t, style: tx(16, w: FontWeight.w800, color: Colors.white)), backgroundColor: C.ink, behavior: SnackBarBehavior.floating));
+      ..showSnackBar(SnackBar(content: Text(t, style: tx(16, w: FontWeight.w800, color: Colors.white)), backgroundColor: C.snack, behavior: SnackBarBehavior.floating));
   }
 
   Future<void> remove(Profile p) async {
@@ -253,7 +254,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(tr('Твой код для друзей'), style: tx(14, w: FontWeight.w800, color: C.mut)),
-                        Text(save.code.isEmpty ? '········' : save.code, style: tx(30, w: FontWeight.w900, color: C.pd, ls: 3)),
+                        Text(save.code.isEmpty ? '········' : save.code, style: tx(30, w: FontWeight.w900, color: C.accent, ls: 3)),
                       ]),
                     ),
                     IconButton(
@@ -302,7 +303,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                         ),
                       ),
                       _small(tr('Дуэль'), onTap: () => play(friend: f)),
-                      IconButton(onPressed: () => remove(f), icon: const Icon(Icons.close_rounded, color: C.lockD)),
+                      IconButton(onPressed: () => remove(f), icon: Icon(Icons.close_rounded, color: C.lockD)),
                     ]),
                   ),
                 if (waiting.isNotEmpty) ...[
@@ -422,7 +423,7 @@ class _DuelScreenState extends State<DuelScreen> {
     final a = widget.answer;
     final body = !started
         ? Column(children: [
-            Align(alignment: Alignment.centerLeft, child: IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded, color: C.mut, size: 30))),
+            Align(alignment: Alignment.centerLeft, child: IconButton(onPressed: () => Navigator.pop(context), icon: Icon(Icons.close_rounded, color: C.mut, size: 30))),
             const Spacer(),
             const Icon(Icons.sports_kabaddi_rounded, color: C.p, size: 86),
             Text(tr('Дуэль'), style: tx(36, w: FontWeight.w900)),
@@ -494,12 +495,12 @@ class _DuelScreenState extends State<DuelScreen> {
                               ? const SizedBox()
                               : Chunky(
                                   onTap: () => type(key),
-                                  color: Colors.white,
+                                  color: C.card,
                                   edge: C.line,
                                   border: C.line,
                                   depth: 4,
                                   padding: const EdgeInsets.symmetric(vertical: 14),
-                                  child: key == '⌫' ? const Icon(Icons.backspace_rounded, color: C.mut) : Text(key, style: tx(28, w: FontWeight.w900, color: C.ink)),
+                                  child: key == '⌫' ? Icon(Icons.backspace_rounded, color: C.mut) : Text(key, style: tx(28, w: FontWeight.w900, color: C.ink)),
                                 ),
                         ),
                       ),
@@ -558,7 +559,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
 
   void say(String t) => ScaffoldMessenger.of(context)
     ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(t, style: tx(16, w: FontWeight.w800, color: Colors.white)), backgroundColor: C.ink, behavior: SnackBarBehavior.floating));
+    ..showSnackBar(SnackBar(content: Text(t, style: tx(16, w: FontWeight.w800, color: Colors.white)), backgroundColor: C.snack, behavior: SnackBarBehavior.floating));
 
   Future<void> join() async {
     final c = code.text.trim().toUpperCase();
@@ -619,7 +620,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                         Text(c.mine ? tr('Ты учитель · код {c}', {'c': c.code}) : tr('Ты ученик'), style: tx(14, w: FontWeight.w700, color: C.mut)),
                       ]),
                     ),
-                    const Icon(Icons.chevron_right_rounded, color: C.mut),
+                    Icon(Icons.chevron_right_rounded, color: C.mut),
                   ]),
                 ),
               ),
@@ -644,7 +645,23 @@ class _Student {
   final Profile p;
   final Set<String> done;
   final int lessons, xp;
-  _Student(this.p, this.done, this.lessons, this.xp);
+  final List<Map<String, dynamic>> mistakes;
+  _Student(this.p, this.done, this.lessons, this.xp, this.mistakes);
+}
+
+/// One mistake as the teacher sees it: the example and the right answer.
+String mistakeText(Map<String, dynamic> m) {
+  try {
+    final e = mistakeFromJson(m);
+    return switch (e.kind) {
+      ExKind.flash => '${fmt(e.numbers)} = ${e.answer}',
+      ExKind.setAbacus => e.prompt,
+      ExKind.readAbacus => tr('Прочитать число на абакусе: {n}', {'n': e.value}),
+      _ => tr('{p} → ответ {a}', {'p': e.prompt, 'a': e.answer}),
+    };
+  } catch (_) {
+    return '?';
+  }
 }
 
 class _ClassData {
@@ -685,14 +702,15 @@ class _ClassScreenState extends State<ClassScreen> {
         final students = [
           for (final id in ids)
             if (people[id] != null)
-              _Student(people[id]!, {...((progress[id]?['done'] as List?) ?? const []).map((e) => '$e')}, (progress[id]?['lessons'] as num?)?.toInt() ?? 0, (progress[id]?['xp'] as num?)?.toInt() ?? 0),
+              _Student(people[id]!, {...((progress[id]?['done'] as List?) ?? const []).map((e) => '$e')}, (progress[id]?['lessons'] as num?)?.toInt() ?? 0, (progress[id]?['xp'] as num?)?.toInt() ?? 0,
+                  [for (final m in (progress[id]?['mistakes'] as List?) ?? const []) Map<String, dynamic>.from(m as Map)]),
         ]..sort((a, b) => b.p.weekXp.compareTo(a.p.weekXp));
         return _ClassData(students, [for (final x in jsonOf(h) as List) x as Map]);
       }());
 
   void say(String t) => ScaffoldMessenger.of(context)
     ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(t, style: tx(16, w: FontWeight.w800, color: Colors.white)), backgroundColor: C.ink, behavior: SnackBarBehavior.floating));
+    ..showSnackBar(SnackBar(content: Text(t, style: tx(16, w: FontWeight.w800, color: Colors.white)), backgroundColor: C.snack, behavior: SnackBarBehavior.floating));
 
   Future<bool> sure(String q) async =>
       await showDialog<bool>(
@@ -716,11 +734,44 @@ class _ClassScreenState extends State<ClassScreen> {
     }
   }
 
+  void showStudent(_Student s) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: C.card,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+        builder: (_) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: .7,
+          builder: (_, sc) => ListView(controller: sc, padding: const EdgeInsets.fromLTRB(20, 20, 20, 30), children: [
+            Row(children: [
+              AvatarPic(s.p.avatar, size: 52),
+              const SizedBox(width: 12),
+              Expanded(child: Text(s.p.name, style: tx(24, w: FontWeight.w900))),
+            ]),
+            const SizedBox(height: 10),
+            Text(tr('{l} уроков · {xp} опыта всего · серия {s}', {'l': s.lessons, 'xp': s.xp, 's': s.p.streak}), style: tx(15, w: FontWeight.w800, color: C.mut)),
+            const SizedBox(height: 16),
+            Text(tr('Ошибки, которые ещё повторяет · {n}', {'n': s.mistakes.length}), style: tx(19, w: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text(tr('Пример уходит из списка, когда ученик решит его верно три раза.'), style: tx(13, w: FontWeight.w700, color: C.mut)),
+            const SizedBox(height: 10),
+            if (s.mistakes.isEmpty) Text(tr('Ошибок нет — молодец!'), style: tx(16, w: FontWeight.w800, color: C.green)),
+            for (final m in s.mistakes.reversed)
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(color: C.redL, borderRadius: BorderRadius.circular(14)),
+                child: Text(mistakeText(m), style: tx(17, w: FontWeight.w800)),
+              ),
+          ]),
+        ),
+      );
+
   Future<void> addHomework() async {
     final lesson = await showModalBottomSheet<Lesson>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: C.card,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
       builder: (s) => DraggableScrollableSheet(
         expand: false,
@@ -761,7 +812,7 @@ class _ClassScreenState extends State<ClassScreen> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(tr('Код класса для учеников'), style: tx(14, w: FontWeight.w800, color: C.mut)),
-                        Text(c.code, style: tx(32, w: FontWeight.w900, color: C.pd, ls: 4)),
+                        Text(c.code, style: tx(32, w: FontWeight.w900, color: C.accent, ls: 4)),
                       ]),
                     ),
                     IconButton(
@@ -798,14 +849,16 @@ class _ClassScreenState extends State<ClassScreen> {
                           await Navigator.push(context, MaterialPageRoute(builder: (_) => LessonScreen(lesson: l)));
                           if (mounted) setState(() {});
                         }),
-                      if (c.mine) IconButton(onPressed: () => run(() => api('DELETE', 'arx_homework?id=eq.${h['id']}')), icon: const Icon(Icons.delete_outline_rounded, color: C.lockD)),
+                      if (c.mine) IconButton(onPressed: () => run(() => api('DELETE', 'arx_homework?id=eq.${h['id']}')), icon: Icon(Icons.delete_outline_rounded, color: C.lockD)),
                     ]),
                   );
                 }(),
               _title(tr('Ученики · {n}', {'n': d.students.length})),
               if (d.students.isEmpty) Text(tr('Пока никого. Дай ученикам код класса.'), style: tx(15, w: FontWeight.w700, color: C.mut)),
               for (final s in d.students)
-                _card(
+                GestureDetector(
+                  onTap: c.mine ? () => showStudent(s) : null,
+                  child: _card(
                   child: Row(children: [
                     AvatarPic(s.p.avatar, size: 40),
                     const SizedBox(width: 10),
@@ -824,9 +877,9 @@ class _ClassScreenState extends State<ClassScreen> {
                           onPressed: () async {
                             if (await sure(tr('Убрать {name} из класса?', {'name': s.p.name}))) run(() => api('DELETE', 'arx_class_members?class_id=eq.${c.id}&user_id=eq.${s.p.id}'));
                           },
-                          icon: const Icon(Icons.person_remove_rounded, color: C.lockD)),
+                          icon: Icon(Icons.person_remove_rounded, color: C.lockD)),
                   ]),
-                ),
+                )),
               const SizedBox(height: 20),
               TextButton(
                 onPressed: () async {
@@ -890,7 +943,7 @@ class ReportScreen extends StatelessWidget {
         const SizedBox(height: 10),
         BigButton(tr('Скопировать отчёт'), onTap: () {
           Clipboard.setData(ClipboardData(text: text));
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Отчёт скопирован'), style: tx(16, w: FontWeight.w800, color: Colors.white)), backgroundColor: C.ink, behavior: SnackBarBehavior.floating));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Отчёт скопирован'), style: tx(16, w: FontWeight.w800, color: Colors.white)), backgroundColor: C.snack, behavior: SnackBarBehavior.floating));
         }),
       ]),
     );

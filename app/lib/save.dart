@@ -44,7 +44,12 @@ class Save {
   Set<int> claimed = {};
   int qLessons = 0, qPerfect = 0, qBlitz = 0, qBlitzBest = 0, qFixed = 0;
   Set<String> achSeen = {}; // achievements already announced
+  // flash trainer (trainer.dart): how many numbers, digits, ms per number, with minus
+  int flashN = 5, flashDigits = 1, flashMs = 1000, flashRight = 0;
+  bool flashMinus = false;
+  Set<String> certs = {}; // units whose certificate was already shown (certificate.dart)
   String lang = ''; // ru / ky / en; empty until chosen (device setting, not synced)
+  bool dark = false; // dark theme (device setting, not synced)
   int tier = -1; // league tier from the server (-1: not known yet); kept with the account
   String code = ''; // friend code from the server
   bool speak = true; // Karen reads the flash numbers aloud
@@ -57,11 +62,53 @@ class Save {
 
   SharedPreferences? _p;
 
+  // Several pupils on one phone: every profile is its own saved copy; arx.v1 is the first one.
+  String key = 'arx.v1';
+
   Future<void> load() async {
     _p = await SharedPreferences.getInstance();
-    final s = _p!.getString('arx.v1');
+    key = _p!.getString('arx.cur') ?? 'arx.v1';
+    if (!profileKeys.contains(key)) key = 'arx.v1';
+    final s = _p!.getString(key);
     if (s != null) fromJson(jsonDecode(s) as Map<String, dynamic>, withAccount: true);
     tick();
+  }
+
+  List<String> get profileKeys => [...(_p?.getStringList('arx.list') ?? const ['arx.v1'])];
+
+  /// Name and avatar of a saved profile, for the profile switcher.
+  ({String name, int avatar, int acc}) peek(String k) {
+    final s = _p?.getString(k);
+    final j = s == null ? const <String, dynamic>{} : jsonDecode(s) as Map<String, dynamic>;
+    return (name: '${j['name'] ?? ''}', avatar: ((j['avatar'] as num?)?.toInt() ?? 0).clamp(0, 9), acc: (j['acc'] as num?)?.toInt() ?? -1);
+  }
+
+  /// Saves this pupil and opens another one; the language and the theme stay as they are on this phone.
+  Future<void> switchTo(String k) async {
+    await store(touch: false);
+    final l = lang, d = dark, s0 = sound;
+    key = k;
+    await _p!.setString('arx.cur', k);
+    final s = _p!.getString(k);
+    fromJson(s == null ? <String, dynamic>{} : jsonDecode(s) as Map<String, dynamic>, withAccount: true);
+    lang = l;
+    dark = d;
+    if (s == null) sound = s0;
+    tick();
+    await store(touch: false);
+  }
+
+  Future<void> addProfile() async {
+    final list = profileKeys;
+    final k = 'arx.p${DateTime.now().millisecondsSinceEpoch}';
+    await _p!.setStringList('arx.list', [...list, k]);
+    await switchTo(k);
+  }
+
+  Future<void> removeProfile(String k) async {
+    if (k == key || k == 'arx.v1') return;
+    await _p!.setStringList('arx.list', profileKeys.where((x) => x != k).toList());
+    await _p!.remove(k);
   }
 
   Map<String, dynamic> toJson({bool withAccount = true}) => {
@@ -73,7 +120,8 @@ class Save {
         'mistakes': mistakes, 'fixed': fixed, 'blitzBest': blitzBest, 'blitzGames': blitzGames,
         'quests': quests, 'claimed': claimed.toList(), 'qLessons': qLessons, 'qPerfect': qPerfect, 'qBlitz': qBlitz, 'qBlitzBest': qBlitzBest, 'qFixed': qFixed,
         'achSeen': achSeen.toList(),
-        if (withAccount) ...{'tier': tier, 'code': code, 'speak': speak, 'remind': remind, 'remindAt': remindAt, 'lang': lang, 'access': access, 'refresh': refresh, 'userId': userId, 'email': email, 'expiresAt': expiresAt},
+        'flashN': flashN, 'flashDigits': flashDigits, 'flashMs': flashMs, 'flashRight': flashRight, 'flashMinus': flashMinus, 'certs': certs.toList(),
+        if (withAccount) ...{'dark': dark, 'tier': tier, 'code': code, 'speak': speak, 'remind': remind, 'remindAt': remindAt, 'lang': lang, 'access': access, 'refresh': refresh, 'userId': userId, 'email': email, 'expiresAt': expiresAt},
       };
 
   void fromJson(Map<String, dynamic> j, {bool withAccount = false}) {
@@ -116,8 +164,15 @@ class Save {
     qBlitzBest = i('qBlitzBest');
     qFixed = i('qFixed');
     achSeen = {...l('achSeen').map((e) => '$e')};
+    flashN = i('flashN', 5).clamp(3, 15);
+    flashDigits = i('flashDigits', 1).clamp(1, 3);
+    flashMs = i('flashMs', 1000).clamp(300, 3000);
+    flashRight = i('flashRight');
+    flashMinus = j['flashMinus'] as bool? ?? false;
+    certs = {...l('certs').map((e) => '$e')};
     updated = i('updated');
     if (withAccount) {
+      dark = j['dark'] as bool? ?? false;
       tier = i('tier', -1);
       code = s('code');
       speak = j['speak'] as bool? ?? true;
@@ -134,7 +189,7 @@ class Save {
 
   Future<void> store({bool touch = true}) async {
     if (touch) updated = DateTime.now().millisecondsSinceEpoch;
-    await _p?.setString('arx.v1', jsonEncode(toJson()));
+    await _p?.setString(key, jsonEncode(toJson()));
   }
 
   // New day / new week / hearts refill.

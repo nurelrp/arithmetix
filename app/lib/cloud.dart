@@ -212,6 +212,8 @@ void mergeProgress(Save s, Map<String, dynamic> remote) {
     week: s.week.compareTo(r.week) > 0 ? s.week : r.week,
     mistakes: [...s.mistakes, for (final m in r.mistakes) if (!s.mistakes.any((x) => x['key'] == m['key'])) m],
     achSeen: {...s.achSeen, ...r.achSeen},
+    certs: {...s.certs, ...r.certs},
+    flashRight: mx(s.flashRight, r.flashRight),
     name: s.name, avatar: s.avatar,
   );
   if (newer) s.fromJson(remote); // account fields stay: fromJson does not touch them by default
@@ -231,7 +233,9 @@ void mergeProgress(Save s, Map<String, dynamic> remote) {
     ..weekXp = keep.weekXp
     ..week = keep.week
     ..mistakes = keep.mistakes.take(40).toList()
-    ..achSeen = keep.achSeen;
+    ..achSeen = keep.achSeen
+    ..certs = keep.certs
+    ..flashRight = keep.flashRight;
   if (s.name.isEmpty) s.name = keep.name;
   if (s.bestStreak < s.streak) s.bestStreak = s.streak;
 }

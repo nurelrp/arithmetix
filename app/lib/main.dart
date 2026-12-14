@@ -18,6 +18,7 @@ import 'quests.dart';
 import 'tasks_tab.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'save.dart';
+import 'certificate.dart';
 import 'social.dart';
 import 'sound.dart';
 import 'theme.dart';
@@ -29,6 +30,7 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   usePathUrlStrategy(); // web: the address fragment is left for the email link, not used for routes
   await save.load();
+  C.dark = save.dark;
   appLang.value = save.lang.isEmpty ? deviceLang() : langFromCode(save.lang);
   sfx.on = save.sound;
   // web: opened from the confirmation email → sign in with the session from the link
@@ -65,7 +67,7 @@ class ArithmetixApp extends StatelessWidget {
         key: ValueKey('${appLang.value.name}/${signedInEpoch.value}'),
         onGenerateTitle: (_) => tr('Mental Math'),
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(fontFamily: 'Nunito', colorScheme: ColorScheme.fromSeed(seedColor: C.p), scaffoldBackgroundColor: C.bg, useMaterial3: true),
+        theme: ThemeData(fontFamily: 'Nunito', brightness: C.dark ? Brightness.dark : Brightness.light, colorScheme: ColorScheme.fromSeed(seedColor: C.p, brightness: C.dark ? Brightness.dark : Brightness.light), scaffoldBackgroundColor: C.bg, canvasColor: C.bg, useMaterial3: true),
         home: Builder(builder: (context) {
           final m = _toast;
           _toast = null; // shown once, not again after a language switch
@@ -96,13 +98,13 @@ class LangPicker extends StatelessWidget {
         for (final l in Lang.values)
           Chunky(
             onTap: () => setLang(l),
-            color: lang == l ? C.light : Colors.white,
+            color: lang == l ? C.light : C.card,
             edge: lang == l ? C.p : C.line,
             border: lang == l ? C.p : C.line,
             depth: 3,
             radius: 14,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Text(langNames[l]!, style: tx(15, w: FontWeight.w900, color: lang == l ? C.pd : C.ink)),
+            child: Text(langNames[l]!, style: tx(15, w: FontWeight.w900, color: lang == l ? C.accent : C.ink)),
           ),
       ]);
 }
@@ -110,7 +112,7 @@ class LangPicker extends StatelessWidget {
 void toast(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
     ..clearSnackBars()
-    ..showSnackBar(SnackBar(content: Text(text, style: tx(16, w: FontWeight.w800, color: Colors.white)), backgroundColor: C.ink, behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))));
+    ..showSnackBar(SnackBar(content: Text(text, style: tx(16, w: FontWeight.w800, color: Colors.white)), backgroundColor: C.snack, behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))));
 }
 
 // ---------- first launch ----------
@@ -191,12 +193,12 @@ class _WelcomeState extends State<Welcome> {
             padding: const EdgeInsets.only(bottom: 12),
             child: Chunky(
               onTap: () => setState(() => goal = g),
-              color: goal == g ? C.light : Colors.white,
+              color: goal == g ? C.light : C.card,
               edge: goal == g ? C.p : C.line,
               border: goal == g ? C.p : C.line,
               depth: 4,
               child: Row(children: [
-                Expanded(child: Text(t, overflow: TextOverflow.ellipsis, style: tx(19, w: FontWeight.w900, color: goal == g ? C.pd : C.ink))),
+                Expanded(child: Text(t, overflow: TextOverflow.ellipsis, style: tx(19, w: FontWeight.w900, color: goal == g ? C.accent : C.ink))),
                 const SizedBox(width: 8),
                 Text(d, style: tx(16, w: FontWeight.w700, color: C.mut)),
               ]),
@@ -217,7 +219,7 @@ class _WelcomeState extends State<Welcome> {
             padding: const EdgeInsets.only(bottom: 12),
             child: Chunky(
               onTap: () => go(test: test),
-              color: Colors.white,
+              color: C.card,
               edge: C.line,
               border: C.line,
               depth: 4,
@@ -300,7 +302,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     return Scaffold(
       body: SafeArea(child: pages[tab]),
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line, width: 2))),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: C.line, width: 2))),
         child: SafeArea(
           child: Row(children: [
             for (final (k, icon, label) in [(0, Icons.school_rounded, tr('Учёба')), (1, Icons.flag_rounded, tr('Задания')), (2, Icons.emoji_events_rounded, tr('Лига')), (3, Icons.person_rounded, tr('Профиль'))])
@@ -356,6 +358,7 @@ class _LearnTabState extends State<LearnTab> {
     }
     sfx.tap();
     await Navigator.push(context, MaterialPageRoute(builder: (_) => LessonScreen(lesson: l)));
+    if (mounted) await showNewCerts(context);
     widget.onChange();
     if (mounted) setState(() {});
   }
@@ -420,7 +423,7 @@ class _LearnTabState extends State<LearnTab> {
                 right: dx > 0 ? half - dx + 56 : null,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   const Karen(size: 70, mood: Mood.wave),
-                  Text(l.title, style: tx(13, w: FontWeight.w900, color: C.pd)),
+                  Text(l.title, style: tx(13, w: FontWeight.w900, color: C.accent)),
                 ]),
               ),
           ]),
@@ -445,7 +448,7 @@ class _LearnTabState extends State<LearnTab> {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(color: track == k ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: track == k ? C.card : Colors.transparent, borderRadius: BorderRadius.circular(12)),
                     child: Text(tracks[k].title, textAlign: TextAlign.center, style: tx(16, w: FontWeight.w900, color: track == k ? C.p : C.mut)),
                   ),
                 ),
@@ -542,7 +545,7 @@ class _LeagueTabState extends State<LeagueTab> {
               await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
               if (mounted) load();
             },
-            color: Colors.white,
+            color: C.card,
             edge: C.line,
             border: C.line,
             depth: 3,
@@ -608,7 +611,7 @@ class _LeagueTabState extends State<LeagueTab> {
                   return Container(
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    decoration: BoxDecoration(color: me ? C.light : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: me ? C.p : C.line, width: 2)),
+                    decoration: BoxDecoration(color: me ? C.light : C.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: me ? C.p : C.line, width: 2)),
                     child: Row(children: [
                       SizedBox(width: 36, child: medal != null ? Icon(Icons.workspace_premium_rounded, color: medal, size: 30) : Text('${k + 1}', textAlign: TextAlign.center, style: tx(18, w: FontWeight.w900, color: C.mut))),
                       const SizedBox(width: 8),
@@ -641,6 +644,76 @@ class ProfileTab extends StatefulWidget {
 }
 
 class _ProfileTabState extends State<ProfileTab> {
+  // Several pupils on one phone: each has its own progress, account and avatar.
+  Future<void> openPupil(Future<void> Function() change) async {
+    await change();
+    sfx.on = save.sound;
+    _HomeState.lastTab = 0;
+    planReminders();
+    signedInEpoch.value++;
+  }
+
+  void switchPupil() => showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: C.card,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+        builder: (c) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(tr('Кто занимается?'), style: tx(22, w: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Text(tr('У каждого ученика свой прогресс. Нажми и подержи, чтобы удалить.'), style: tx(13, w: FontWeight.w700, color: C.mut)),
+              const SizedBox(height: 12),
+              for (final k in save.profileKeys)
+                () {
+                  final p = k == save.key ? (name: save.name, avatar: save.avatar, acc: save.acc) : save.peek(k);
+                  final me = k == save.key;
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: AvatarPic(p.avatar, size: 44, acc: p.acc),
+                    title: Text(p.name.isEmpty ? tr('Новый ученик') : p.name, style: tx(18, w: FontWeight.w900)),
+                    trailing: me ? const Icon(Icons.check_circle_rounded, color: C.green) : null,
+                    onTap: me
+                        ? () => Navigator.pop(c)
+                        : () {
+                            Navigator.pop(c);
+                            openPupil(() => save.switchTo(k));
+                          },
+                    onLongPress: me || k == 'arx.v1'
+                        ? null
+                        : () async {
+                            final ok = await showDialog<bool>(
+                              context: c,
+                              builder: (d) => AlertDialog(
+                                title: Text(tr('Удалить ученика {name} с этого телефона?', {'name': p.name}), style: tx(19, w: FontWeight.w900)),
+                                content: Text(tr('Прогресс без аккаунта пропадёт. С аккаунтом он останется в облаке.'), style: tx(15, w: FontWeight.w700)),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Нет'), style: tx(16, color: C.mut))),
+                                  TextButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Удалить'), style: tx(16, color: C.red))),
+                                ],
+                              ),
+                            );
+                            if (ok == true) {
+                              await save.removeProfile(k);
+                              if (c.mounted) Navigator.pop(c);
+                              if (mounted) setState(() {});
+                            }
+                          },
+                  );
+                }(),
+              if (save.profileKeys.length < 6) ...[
+                const SizedBox(height: 8),
+                BigButton(tr('Добавить ученика'), onTap: () {
+                  Navigator.pop(c);
+                  openPupil(save.addProfile);
+                }),
+              ],
+            ]),
+          ),
+        ),
+      );
+
   Future<void> signIn() async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => const AuthScreen()));
     widget.onChange();
@@ -652,7 +725,7 @@ class _ProfileTabState extends State<ProfileTab> {
     if (!save.signedIn) {
       return Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: const Color(0xFFFFF4E0), borderRadius: BorderRadius.circular(16), border: Border.all(color: C.gold, width: 2)),
+        decoration: BoxDecoration(color: C.dark ? const Color(0xFF3A2F18) : const Color(0xFFFFF4E0), borderRadius: BorderRadius.circular(16), border: Border.all(color: C.gold, width: 2)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             const Icon(Icons.cloud_off_rounded, color: C.goldD, size: 28),
@@ -698,7 +771,7 @@ class _ProfileTabState extends State<ProfileTab> {
     final goal = (save.todayXp / save.dailyGoal).clamp(0.0, 1.0);
     Future<void> pickAvatar() => showModalBottomSheet(
           context: context,
-          backgroundColor: Colors.white,
+          backgroundColor: C.card,
           shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
           builder: (c) => SafeArea(
             child: Padding(
@@ -735,7 +808,15 @@ class _ProfileTabState extends State<ProfileTab> {
           ]),
         ),
       ]),
-      const SizedBox(height: 14),
+      const SizedBox(height: 8),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: switchPupil,
+          icon: const Icon(Icons.switch_account_rounded, color: C.p),
+          label: Text(save.profileKeys.length > 1 ? tr('Сменить ученика · {n}', {'n': save.profileKeys.length}) : tr('Добавить ученика на этот телефон'), style: tx(15, w: FontWeight.w900, color: C.p)),
+        ),
+      ),
       _cloudStatus(),
       const SizedBox(height: 16),
       Text(tr('Цель на сегодня'), style: tx(20, w: FontWeight.w900)),
@@ -759,7 +840,30 @@ class _ProfileTabState extends State<ProfileTab> {
         children: [for (final a in achievements) AchievementBadge(a)],
       ),
       const SizedBox(height: 10),
-      BigButton(tr('Отчёт для родителей'), color: Colors.white, edge: C.line, textColor: C.p, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportScreen()))),
+      BigButton(tr('Отчёт для родителей'), color: C.card, edge: C.line, textColor: C.p, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportScreen()))),
+      const SizedBox(height: 18),
+      Text(tr('Грамоты · {n}', {'n': earnedCerts().length}), style: tx(20, w: FontWeight.w900)),
+      const SizedBox(height: 8),
+      if (earnedCerts().isEmpty) Text(tr('Пройди все уроки одного раздела — и получишь грамоту со своим именем.'), style: tx(14, w: FontWeight.w700, color: C.mut)),
+      for (final c in earnedCerts())
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Chunky(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CertificateScreen(c))),
+            color: C.card,
+            edge: C.line,
+            border: C.line,
+            depth: 3,
+            radius: 14,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(children: [
+              const Icon(Icons.workspace_premium_rounded, color: C.gold, size: 30),
+              const SizedBox(width: 10),
+              Expanded(child: Text('${c.u.title} · ${c.track.title}', textAlign: TextAlign.start, overflow: TextOverflow.ellipsis, style: tx(16, w: FontWeight.w900, color: C.ink))),
+              Icon(Icons.chevron_right_rounded, color: C.mut),
+            ]),
+          ),
+        ),
       const SizedBox(height: 18),
       Text(tr('Настройки'), style: tx(20, w: FontWeight.w900)),
       const SizedBox(height: 8),
@@ -775,6 +879,17 @@ class _ProfileTabState extends State<ProfileTab> {
         onChanged: (v) {
           setState(() => save.sound = sfx.on = v);
           save.store();
+        },
+      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: save.dark,
+        activeThumbColor: C.p,
+        title: Text(tr('Тёмная тема'), style: tx(17, w: FontWeight.w800)),
+        onChanged: (v) {
+          save.dark = C.dark = v;
+          save.store(touch: false);
+          signedInEpoch.value++; // rebuild every screen in the new colours
         },
       ),
       SwitchListTile(
@@ -843,7 +958,7 @@ class _ProfileTabState extends State<ProfileTab> {
       if (!save.signedIn)
         BigButton(tr('Войти или создать аккаунт'), onTap: signIn)
       else
-        BigButton(tr('Выйти из аккаунта'), color: Colors.white, edge: C.line, textColor: C.red, onTap: () async {
+        BigButton(tr('Выйти из аккаунта'), color: C.card, edge: C.line, textColor: C.red, onTap: () async {
           await signOut();
           widget.onChange();
           if (mounted) setState(() {});
@@ -939,7 +1054,7 @@ class _AuthScreenState extends State<AuthScreen> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(color: on ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: on ? C.card : Colors.transparent, borderRadius: BorderRadius.circular(12)),
             child: Text(text, textAlign: TextAlign.center, style: tx(16, w: FontWeight.w900, color: on ? C.p : C.mut)),
           ),
         ),
@@ -949,7 +1064,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     final valid = email.text.contains('@') && pass.text.length >= 6 && (login || name.text.trim().length >= 2);
     return Scaffold(
-      appBar: AppBar(backgroundColor: Colors.white, surfaceTintColor: Colors.white, elevation: 0, iconTheme: const IconThemeData(color: C.mut)),
+      appBar: AppBar(backgroundColor: C.card, surfaceTintColor: Colors.white, elevation: 0, iconTheme: IconThemeData(color: C.mut)),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(22), children: [
           KarenSays(login ? tr('С возвращением! Войди, и прогресс подтянется из облака.') : tr('Создадим аккаунт: прогресс сохранится, и ты попадёшь в лигу.'), mood: Mood.wave),
@@ -957,7 +1072,7 @@ class _AuthScreenState extends State<AuthScreen> {
           if (google) ...[
             Chunky(
               onTap: busy ? null : withGoogle,
-              color: Colors.white,
+              color: C.card,
               edge: C.line,
               border: C.line,
               depth: 4,
@@ -970,9 +1085,9 @@ class _AuthScreenState extends State<AuthScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Row(children: [
-                const Expanded(child: Divider(color: C.line, thickness: 2)),
+                Expanded(child: Divider(color: C.line, thickness: 2)),
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(tr('или с почтой'), style: tx(14, w: FontWeight.w800, color: C.mut))),
-                const Expanded(child: Divider(color: C.line, thickness: 2)),
+                Expanded(child: Divider(color: C.line, thickness: 2)),
               ]),
             ),
           ],
@@ -1047,7 +1162,7 @@ class _NewPasswordScreenState extends State<NewPasswordScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(backgroundColor: Colors.white, surfaceTintColor: Colors.white, elevation: 0, iconTheme: const IconThemeData(color: C.mut)),
+        appBar: AppBar(backgroundColor: C.card, surfaceTintColor: Colors.white, elevation: 0, iconTheme: IconThemeData(color: C.mut)),
         body: SafeArea(
           child: ListView(padding: const EdgeInsets.all(22), children: [
             KarenSays(tr('Придумай новый пароль и запиши его, чтобы не забыть.'), mood: Mood.think),

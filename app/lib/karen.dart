@@ -36,7 +36,7 @@ class _OwlPainter extends CustomPainter {
   final double t; // 0..1 loop
   _OwlPainter(this.mood, this.t);
 
-  static const body = C.p, belly = Color(0xFFEFEAFF), dark = Color(0xFF4B30C8), beak = C.gold, frame = C.ink;
+  static const body = C.p, belly = Color(0xFFEFEAFF), dark = Color(0xFF4B30C8), beak = C.gold, frame = Color(0xFF1F1D2B);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -192,7 +192,7 @@ class KarenSays extends StatelessWidget {
         Flexible(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.line, width: 2.5)),
+            decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.line, width: 2.5)),
             child: Text(text, style: tx(16, w: FontWeight.w800, h: 1.3)),
           ),
         ),

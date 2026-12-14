@@ -9,7 +9,7 @@ import 'i18n.dart';
 import 'karen.dart';
 import 'theme.dart';
 
-const appVersion = '1.4.1'; // keep equal to the version in pubspec.yaml
+const appVersion = '1.5.0'; // keep equal to the version in pubspec.yaml
 const apkUrl = 'https://github.com/nurelrp/arithmetix/releases/latest/download/arithmetix.apk';
 const _latest = 'https://api.github.com/repos/nurelrp/arithmetix/releases/latest';
 

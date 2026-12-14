@@ -2,31 +2,35 @@
 import 'package:material_ui/material_ui.dart';
 
 class C {
+  static bool dark = false; // the dark theme (profile → settings)
+  static Color get card => dark ? const Color(0xFF221F2E) : const Color(0xFFFFFFFF); // cards and sheets
+  static Color get accent => dark ? const Color(0xFFC4B6FF) : const Color(0xFF4B30C8); // violet text on light-violet chips
+  static const snack = Color(0xFF2A2638); // snack bars: dark in both themes
   static const p = Color(0xFF6A4CF0); // violet
   static const pd = Color(0xFF4B30C8); // violet edge
-  static const light = Color(0xFFEFEAFF);
+  static Color get light => dark ? const Color(0xFF2C2547) : const Color(0xFFEFEAFF);
   static const gold = Color(0xFFFFB020);
   static const goldD = Color(0xFFD98E00);
   static const green = Color(0xFF2BC46B);
   static const greenD = Color(0xFF1E9A52);
-  static const greenL = Color(0xFFDDF7E8);
+  static Color get greenL => dark ? const Color(0xFF173A28) : const Color(0xFFDDF7E8);
   static const red = Color(0xFFFF4B6E);
   static const redD = Color(0xFFD62F52);
-  static const redL = Color(0xFFFFE1E7);
+  static Color get redL => dark ? const Color(0xFF45202A) : const Color(0xFFFFE1E7);
   static const flame = Color(0xFFFF7A1A);
-  static const ink = Color(0xFF1F1D2B);
-  static const mut = Color(0xFF77738A);
-  static const line = Color(0xFFE5E2EC);
-  static const lock = Color(0xFFE5E2EC);
-  static const lockD = Color(0xFFCBC7D6);
-  static const bg = Color(0xFFFFFFFF);
+  static Color get ink => dark ? const Color(0xFFF2F0FA) : const Color(0xFF1F1D2B);
+  static Color get mut => dark ? const Color(0xFFA9A5BC) : const Color(0xFF77738A);
+  static Color get line => dark ? const Color(0xFF36324A) : const Color(0xFFE5E2EC);
+  static Color get lock => dark ? const Color(0xFF36324A) : const Color(0xFFE5E2EC);
+  static Color get lockD => dark ? const Color(0xFF5A5470) : const Color(0xFFCBC7D6);
+  static Color get bg => dark ? const Color(0xFF15131D) : const Color(0xFFFFFFFF);
   static const wood = Color(0xFF8A5A33);
   static const woodL = Color(0xFFF6EFE4);
   static const beadOff = Color(0xFFE3DCCF);
 }
 
-TextStyle tx(double size, {FontWeight w = FontWeight.w800, Color color = C.ink, double? h, double? ls}) =>
-    TextStyle(fontFamily: 'Nunito', fontSize: size, fontWeight: w, color: color, height: h, letterSpacing: ls);
+TextStyle tx(double size, {FontWeight w = FontWeight.w800, Color? color, double? h, double? ls}) =>
+    TextStyle(fontFamily: 'Nunito', fontSize: size, fontWeight: w, color: color ?? C.ink, height: h, letterSpacing: ls);
 
 // A button with a solid bottom edge that sinks when pressed.
 class Chunky extends StatefulWidget {

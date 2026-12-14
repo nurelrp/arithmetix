@@ -257,7 +257,7 @@ class _LessonScreenState extends State<LessonScreen> {
                     onPressed: () async {
                       if (await _confirmQuit() && context.mounted) Navigator.pop(context);
                     },
-                    icon: const Icon(Icons.close_rounded, color: C.mut, size: 30)),
+                    icon: Icon(Icons.close_rounded, color: C.mut, size: 30)),
                 Expanded(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
@@ -326,7 +326,7 @@ class _LessonScreenState extends State<LessonScreen> {
                           abacusKey++;
                           abacus = 0;
                         }),
-                    icon: const Icon(Icons.refresh_rounded, color: C.mut),
+                    icon: Icon(Icons.refresh_rounded, color: C.mut),
                     label: Text(tr('Сбросить'), style: tx(16, w: FontWeight.w800, color: C.mut)))),
         ]);
       case ExKind.readAbacus:
@@ -397,11 +397,11 @@ class _LessonScreenState extends State<LessonScreen> {
           for (var k = 0; k < e.options.length; k++)
             Chunky(
               onTap: locked ? null : () => setState(() => picked = k),
-              color: picked == k ? C.light : Colors.white,
+              color: picked == k ? C.light : C.card,
               edge: picked == k ? C.p : C.line,
               border: picked == k ? C.p : C.line,
               depth: 4,
-              child: Text('${e.options[k]}', style: tx(28, w: FontWeight.w900, color: picked == k ? C.pd : C.ink)),
+              child: Text('${e.options[k]}', style: tx(28, w: FontWeight.w900, color: picked == k ? C.accent : C.ink)),
             ),
         ],
       );
@@ -431,12 +431,12 @@ class _LessonScreenState extends State<LessonScreen> {
                   }
                 });
               },
-              color: Colors.white,
+              color: C.card,
               edge: C.line,
               border: C.line,
               depth: 4,
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: k == '⌫' ? const Icon(Icons.backspace_rounded, color: C.mut) : Text(k, style: tx(28, w: FontWeight.w900, color: C.ink)),
+              child: k == '⌫' ? Icon(Icons.backspace_rounded, color: C.mut) : Text(k, style: tx(28, w: FontWeight.w900, color: C.ink)),
             ),
           ),
         );
@@ -510,7 +510,7 @@ class ResultScreen extends StatelessWidget {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15)),
+                decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(15)),
                 child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, color: c, size: 22), const SizedBox(width: 4), Text(value, style: tx(22, w: FontWeight.w900, color: c))])),
               ),
             ]),
@@ -538,7 +538,7 @@ class ResultScreen extends StatelessWidget {
               const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                decoration: BoxDecoration(color: const Color(0xFFFFF1E5), borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(color: C.dark ? const Color(0xFF3A2A1C) : const Color(0xFFFFF1E5), borderRadius: BorderRadius.circular(16)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.local_fire_department_rounded, color: C.flame, size: 30),
                   const SizedBox(width: 8),

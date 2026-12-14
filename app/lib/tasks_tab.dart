@@ -11,6 +11,7 @@ import 'quests.dart';
 import 'save.dart';
 import 'sound.dart';
 import 'theme.dart';
+import 'trainer.dart';
 
 const freezePrice = 50;
 const _gemBlue = Color(0xFF3AA0FF);
@@ -40,7 +41,7 @@ class _TasksTabState extends State<TasksTab> {
   void _msg(String s) {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(s, style: tx(16, w: FontWeight.w800, color: Colors.white)), backgroundColor: C.ink, behavior: SnackBarBehavior.floating));
+      ..showSnackBar(SnackBar(content: Text(s, style: tx(16, w: FontWeight.w800, color: Colors.white)), backgroundColor: C.snack, behavior: SnackBarBehavior.floating));
   }
 
   Widget _title(String s) => Padding(padding: const EdgeInsets.fromLTRB(4, 22, 4, 10), child: Text(s, style: tx(22, w: FontWeight.w900)));
@@ -64,6 +65,28 @@ class _TasksTabState extends State<TasksTab> {
         title: tr('Молния'),
         text: save.blitzBest > 0 ? tr('60 секунд на скорость. Рекорд: {n}', {'n': save.blitzBest}) : tr('60 секунд на скорость. Сколько успеешь?'),
         onTap: () => go(const BlitzScreen()),
+      ),
+      _card(
+        icon: Icons.emoji_events_rounded,
+        color: const Color(0xFFFF7A1A),
+        title: tr('Турнир выходного дня'),
+        text: tourneyOpen ? tr('Идёт сейчас! Одна «Молния» для всех — кто больше?') : tr('Каждую субботу и воскресенье. Посмотри итоги прошлого.'),
+        badge: tourneyOpen ? '!' : null,
+        onTap: () => go(const TourneyScreen()),
+      ),
+      _card(
+        icon: Icons.bolt_rounded,
+        color: const Color(0xFF2F7DF6),
+        title: tr('Флеш-анзан'),
+        text: tr('Числа мелькают одно за другим. Сам выбери, сколько их и как быстро.'),
+        onTap: () => go(const FlashTrainerScreen()),
+      ),
+      _card(
+        icon: Icons.calculate_rounded,
+        color: C.wood,
+        title: tr('Свободный абакус'),
+        text: tr('Просто считай на абакусе — без заданий и без жизней.'),
+        onTap: () => go(const FreeAbacusScreen()),
       ),
       _card(
         icon: Icons.healing_rounded,
@@ -108,7 +131,7 @@ class _TasksTabState extends State<TasksTab> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: done && !taken ? C.gold : C.line, width: 2)),
+      decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: done && !taken ? C.gold : C.line, width: 2)),
       child: Row(children: [
         Icon(q.icon, color: done ? C.gold : C.p, size: 34),
         const SizedBox(width: 12),
@@ -151,7 +174,7 @@ class _TasksTabState extends State<TasksTab> {
         padding: const EdgeInsets.only(bottom: 10),
         child: Chunky(
           onTap: onTap,
-          color: Colors.white,
+          color: C.card,
           edge: onTap == null ? C.line : color.withValues(alpha: .5),
           border: onTap == null ? C.line : color,
           depth: 4,
@@ -180,7 +203,7 @@ class _TasksTabState extends State<TasksTab> {
     final full = save.freezes >= maxFreezes;
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: const Color(0xFFE8F4FF), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFB5DBFF), width: 2)),
+      decoration: BoxDecoration(color: C.dark ? const Color(0xFF16283C) : const Color(0xFFE8F4FF), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFB5DBFF), width: 2)),
       child: Row(children: [
         const Icon(Icons.ac_unit_rounded, color: _gemBlue, size: 38),
         const SizedBox(width: 12),
@@ -231,7 +254,7 @@ class _TasksTabState extends State<TasksTab> {
     final own = save.owned.contains(k), worn = save.acc == k;
     return Container(
       padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(color: worn ? C.light : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: worn ? C.p : C.line, width: 2)),
+      decoration: BoxDecoration(color: worn ? C.light : C.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: worn ? C.p : C.line, width: 2)),
       child: Column(children: [
         AvatarPic(save.avatar, size: 58, acc: k),
         const SizedBox(height: 4),

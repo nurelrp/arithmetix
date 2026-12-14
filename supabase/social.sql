@@ -1,4 +1,4 @@
--- Arithmetix 1.4: league tiers, friends and duels, teacher classes.
+-- Arithmetix (Mental Math) 1.4–1.5: league tiers, friends and duels, teacher classes, weekend tournament.
 -- Run once in Supabase → SQL Editor (the whole file at once). Safe to run again.
 
 -- ---------- 1. League tiers: 0 bronze, 1 silver, 2 gold, 3 sapphire, 4 diamond ----------
@@ -189,3 +189,29 @@ drop policy if exists "teacher reads class progress" on public.arx_progress;
 create policy "teacher reads class progress" on public.arx_progress for select to authenticated
   using (exists (select 1 from public.arx_class_members m join public.arx_classes c on c.id = m.class_id
                  where m.user_id = arx_progress.id and c.teacher = auth.uid()));
+
+-- ---------- 5. Weekend tournament: «Молния» with the same examples for everyone on Saturday and Sunday ----------
+create table if not exists public.arx_tourney (
+  week date not null,
+  user_id uuid not null references public.arx_profiles (id) on delete cascade,
+  score smallint not null check (score between 0 and 300),
+  updated_at timestamptz not null default now(),
+  primary key (week, user_id)
+);
+create index if not exists arx_tourney_week on public.arx_tourney (week, score desc);
+alter table public.arx_tourney enable row level security;
+drop policy if exists "tournament is public" on public.arx_tourney;
+create policy "tournament is public" on public.arx_tourney for select to anon, authenticated using (true);
+
+-- Keeps the player's best score of this weekend (Bishkek time); outside the weekend it does nothing.
+create or replace function public.arx_tourney_score(score integer) returns void language plpgsql security definer set search_path = public as $$
+declare
+  now_b timestamp := now() at time zone 'Asia/Bishkek';
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  if extract(isodow from now_b) < 6 or score not between 0 and 300 then return; end if;
+  insert into arx_tourney (week, user_id, score) values (date_trunc('week', now_b)::date, auth.uid(), score)
+  on conflict (week, user_id) do update set score = greatest(arx_tourney.score, excluded.score), updated_at = now();
+end $$;
+revoke all on function public.arx_tourney_score(integer) from public, anon;
+grant execute on function public.arx_tourney_score(integer) to authenticated;

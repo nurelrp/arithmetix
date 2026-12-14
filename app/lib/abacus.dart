@@ -66,11 +66,11 @@ class AbacusState extends State<Abacus> {
           Positioned(left: 14, top: bar, width: w - 28, height: 12, child: const ColoredBox(color: C.wood)),
           // unit marks on the bar: every third rod from the right
           for (var r = 0; r < widget.rods; r++)
-            if ((widget.rods - 1 - r) % 3 == 0) Positioned(left: pad + gap * r + gap / 2 - 4, top: bar + 2, width: 8, height: 8, child: Container(decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle))),
+            if ((widget.rods - 1 - r) % 3 == 0) Positioned(left: pad + gap * r + gap / 2 - 4, top: bar + 2, width: 8, height: 8, child: Container(decoration: BoxDecoration(color: C.card, shape: BoxShape.circle))),
           ...beads,
           if (widget.showDigits)
             for (var r = 0; r < widget.rods; r++)
-              Positioned(left: pad + gap * r, top: h + 4, width: gap, child: Text('${d[r]}', textAlign: TextAlign.center, style: tx(30, w: FontWeight.w900, color: C.pd))),
+              Positioned(left: pad + gap * r, top: h + 4, width: gap, child: Text('${d[r]}', textAlign: TextAlign.center, style: tx(30, w: FontWeight.w900, color: C.accent))),
         ]),
       ),
     );

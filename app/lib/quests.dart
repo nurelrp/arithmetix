@@ -86,7 +86,7 @@ class AchievementBadge extends StatelessWidget {
     final n = a.now(save).clamp(0, a.goal);
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: on ? a.color.withValues(alpha: .1) : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: on ? a.color : C.line, width: 2)),
+      decoration: BoxDecoration(color: on ? a.color.withValues(alpha: .1) : C.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: on ? a.color : C.line, width: 2)),
       child: Row(children: [
         Icon(a.icon, color: on ? a.color : C.lockD, size: 32),
         const SizedBox(width: 10),
