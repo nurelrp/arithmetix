@@ -14,6 +14,7 @@ import 'lesson_screen.dart';
 import 'save.dart';
 import 'sound.dart';
 import 'theme.dart';
+import 'update.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -203,6 +204,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _tick = Timer.periodic(const Duration(seconds: 30), (_) => refresh());
+    WidgetsBinding.instance.addPostFrameCallback((_) => checkForUpdate(context));
   }
 
   @override
@@ -658,7 +660,7 @@ class _ProfileTabState extends State<ProfileTab> {
           if (mounted) setState(() {});
         }),
       const SizedBox(height: 20),
-      Text(tr('Arithmetix {v} · Карэн учит ментальной арифметике', {'v': '1.2.0'}), textAlign: TextAlign.center, style: tx(13, w: FontWeight.w700, color: C.mut)),
+      Text(tr('Arithmetix {v} · Карэн учит ментальной арифметике', {'v': appVersion}), textAlign: TextAlign.center, style: tx(13, w: FontWeight.w700, color: C.mut)),
     ]);
   }
 }
