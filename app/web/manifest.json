@@ -1,6 +1,6 @@
 {
-    "name": "Arithmetix",
-    "short_name": "Arithmetix",
+    "name": "Счёт в уме — ментальная арифметика",
+    "short_name": "Счёт в уме",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFFFFF",

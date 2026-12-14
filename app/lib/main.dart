@@ -18,9 +18,11 @@ import 'quests.dart';
 import 'tasks_tab.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'save.dart';
+import 'social.dart';
 import 'sound.dart';
 import 'theme.dart';
 import 'update.dart';
+import 'voice.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -61,7 +63,7 @@ class ArithmetixApp extends StatelessWidget {
       // keyed by language: every open screen is rebuilt in the new language at once (and after signing in by a link)
       builder: (_, _) => MaterialApp(
         key: ValueKey('${appLang.value.name}/${signedInEpoch.value}'),
-        title: 'Arithmetix',
+        onGenerateTitle: (_) => tr('Счёт в уме'),
         debugShowCheckedModeBanner: false,
         theme: ThemeData(fontFamily: 'Nunito', colorScheme: ColorScheme.fromSeed(seedColor: C.p), scaffoldBackgroundColor: C.bg, useMaterial3: true),
         home: Builder(builder: (context) {
@@ -255,6 +257,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _tick = Timer.periodic(const Duration(seconds: 30), (_) => refresh());
+    planReminders();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       if (save.freezeUsed > 0) {
@@ -281,6 +284,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed) refresh();
+    if (s == AppLifecycleState.paused) planReminders(); // with today's practice counted
   }
 
   void refresh() {
@@ -520,29 +524,53 @@ class _LeagueTabState extends State<LeagueTab> {
             try {
               await pushAll();
             } catch (_) {}
+            try {
+              await loadMe();
+            } catch (_) {}
           }
-          return league();
+          return league(tier: save.signedIn && save.tier >= 0 ? save.tier : null);
         }());
   }
 
   @override
   Widget build(BuildContext context) {
     final left = 8 - bishkekNow().weekday;
+    final tiers = save.signedIn && save.tier >= 0;
+    Widget go(IconData i, String t, Widget screen) => Expanded(
+          child: Chunky(
+            onTap: () async {
+              await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+              if (mounted) load();
+            },
+            color: Colors.white,
+            edge: C.line,
+            border: C.line,
+            depth: 3,
+            radius: 14,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(i, color: C.p, size: 24), const SizedBox(width: 6), Flexible(child: Text(t, overflow: TextOverflow.ellipsis, style: tx(15, w: FontWeight.w900, color: C.ink)))]),
+          ),
+        );
     return Column(children: [
       topBar(),
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
         child: Row(children: [
-          const Icon(Icons.emoji_events_rounded, color: C.gold, size: 44),
+          if (tiers) TierBadge(save.tier) else const Icon(Icons.emoji_events_rounded, color: C.gold, size: 44),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('Лига недели'), style: tx(26, w: FontWeight.w900)),
-              Text(tr('Итоги через {n} {d}. Опыт за уроки — очки в лиге.', {'n': left, 'd': daysWord(left)}), style: tx(14, w: FontWeight.w700, color: C.mut)),
+              Text(tiers ? tierName(save.tier) : tr('Лига недели'), style: tx(26, w: FontWeight.w900)),
+              Text(tiers ? tr('Итоги через {n} {d}. Лучшие поднимутся в лигу выше, последние опустятся.', {'n': left, 'd': daysWord(left)}) : tr('Итоги через {n} {d}. Опыт за уроки — очки в лиге.', {'n': left, 'd': daysWord(left)}), style: tx(14, w: FontWeight.w700, color: C.mut)),
             ]),
           ),
         ]),
       ),
+      if (save.signedIn)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Row(children: [go(Icons.people_alt_rounded, tr('Друзья и дуэли'), const FriendsScreen()), const SizedBox(width: 10), go(Icons.co_present_rounded, tr('Класс'), const ClassesScreen())]),
+        ),
       if (!save.signedIn)
         Padding(
           padding: const EdgeInsets.all(20),
@@ -574,6 +602,8 @@ class _LeagueTabState extends State<LeagueTab> {
                 itemBuilder: (_, k) {
                   final r = l[k];
                   final me = r.id == save.userId;
+                  final (up, down) = moves(l.length, save.tier);
+                  final zone = !tiers ? 0 : k < up ? 1 : k >= l.length - down ? -1 : 0;
                   final medal = k < 3 ? [C.gold, const Color(0xFFB8C2CC), const Color(0xFFD08A4E)][k] : null;
                   return Container(
                     margin: const EdgeInsets.only(bottom: 8),
@@ -589,6 +619,7 @@ class _LeagueTabState extends State<LeagueTab> {
                       const SizedBox(width: 12),
                       Expanded(child: Text(me ? tr('{name} (ты)', {'name': r.name}) : r.name, overflow: TextOverflow.ellipsis, style: tx(17, w: FontWeight.w800))),
                       Text('${r.xp} XP', style: tx(17, w: FontWeight.w900, color: C.mut)),
+                      if (zone != 0) Icon(zone > 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded, color: zone > 0 ? C.green : C.red, size: 22),
                     ]),
                   );
                 },
@@ -727,6 +758,8 @@ class _ProfileTabState extends State<ProfileTab> {
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: 88),
         children: [for (final a in achievements) AchievementBadge(a)],
       ),
+      const SizedBox(height: 10),
+      BigButton(tr('Отчёт для родителей'), color: Colors.white, edge: C.line, textColor: C.p, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReportScreen()))),
       const SizedBox(height: 18),
       Text(tr('Настройки'), style: tx(20, w: FontWeight.w900)),
       const SizedBox(height: 8),
@@ -744,6 +777,50 @@ class _ProfileTabState extends State<ProfileTab> {
           save.store();
         },
       ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: save.speak,
+        activeThumbColor: C.p,
+        title: Text(tr('Карэн читает числа вслух'), style: tx(17, w: FontWeight.w800)),
+        subtitle: Text(tr('В упражнениях, где числа появляются по одному'), style: tx(13, w: FontWeight.w700, color: C.mut)),
+        onChanged: (v) {
+          setState(() => save.speak = v);
+          if (!v) stopVoice();
+          save.store(touch: false);
+        },
+      ),
+      if (remindSupported)
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: save.remind,
+          activeThumbColor: C.p,
+          title: Text(tr('Напоминание позаниматься'), style: tx(17, w: FontWeight.w800)),
+          subtitle: Text(save.remind ? tr('Каждый день в {t}, если ещё не занимался', {'t': timeText(save.remindAt)}) : tr('Выключено'), style: tx(13, w: FontWeight.w700, color: C.mut)),
+          onChanged: (v) async {
+            if (v && !await askReminderPermission()) {
+              if (context.mounted) toast(context, tr('Разреши уведомления для «Счёт в уме» в настройках телефона'));
+              return;
+            }
+            setState(() => save.remind = v);
+            await save.store(touch: false);
+            planReminders();
+          },
+        ),
+      if (remindSupported && save.remind)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () async {
+              final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: save.remindAt ~/ 60, minute: save.remindAt % 60), helpText: tr('Во сколько напомнить?'));
+              if (t == null) return;
+              setState(() => save.remindAt = t.hour * 60 + t.minute);
+              await save.store(touch: false);
+              planReminders();
+            },
+            icon: const Icon(Icons.schedule_rounded, color: C.p),
+            label: Text(tr('Изменить время: {t}', {'t': timeText(save.remindAt)}), style: tx(15, w: FontWeight.w900, color: C.p)),
+          ),
+        ),
       Row(children: [
         Expanded(child: Text(tr('Цель на день'), style: tx(17, w: FontWeight.w800))),
         for (final g in const [10, 20, 30, 50])
@@ -772,7 +849,7 @@ class _ProfileTabState extends State<ProfileTab> {
           if (mounted) setState(() {});
         }),
       const SizedBox(height: 20),
-      Text(tr('Arithmetix {v} · Карэн учит ментальной арифметике', {'v': appVersion}), textAlign: TextAlign.center, style: tx(13, w: FontWeight.w700, color: C.mut)),
+      Text(tr('Счёт в уме {v} · Карэн учит ментальной арифметике', {'v': appVersion}), textAlign: TextAlign.center, style: tx(13, w: FontWeight.w700, color: C.mut)),
     ]);
   }
 }
@@ -828,7 +905,7 @@ class _AuthScreenState extends State<AuthScreen> {
             if (mounted) Navigator.pop(context, true);
           } else {
             setState(() {
-              info = tr('Мы отправили письмо на {e}. Нажми на ссылку в письме — откроется сайт Arithmetix, и ты сразу войдёшь. В приложении на телефоне после этого просто войди с почтой и паролем.', {'e': email.text.trim()});
+              info = tr('Мы отправили письмо на {e}. Нажми на ссылку в письме — откроется сайт «Счёт в уме», и ты сразу войдёшь. В приложении на телефоне после этого просто войди с почтой и паролем.', {'e': email.text.trim()});
               login = true;
             });
           }

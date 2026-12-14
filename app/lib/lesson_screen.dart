@@ -15,6 +15,7 @@ import 'quests.dart';
 import 'save.dart';
 import 'sound.dart';
 import 'theme.dart';
+import 'voice.dart';
 
 List<String> get _praise => [for (final p in [tr('Отлично!'), tr('Верно!'), tr('Супер!'), tr('Так держать!'), tr('Молодец!'), tr('Точно в цель!'), tr('Здорово!')]) tr(p)];
 
@@ -52,6 +53,7 @@ class _LessonScreenState extends State<LessonScreen> {
   @override
   void dispose() {
     _flash?.cancel();
+    stopVoice();
     super.dispose();
   }
 
@@ -132,6 +134,7 @@ class _LessonScreenState extends State<LessonScreen> {
     sfx.tap();
     setState(() => flashStep = 0);
     sfx.flash();
+    sayNumber(ex.numbers[0], first: true);
     _flash = Timer.periodic(Duration(milliseconds: (ex.interval * 1000).round()), (t) {
       if (!mounted) return t.cancel();
       setState(() => flashStep++);
@@ -139,6 +142,7 @@ class _LessonScreenState extends State<LessonScreen> {
         t.cancel();
       } else {
         sfx.flash();
+        sayNumber(ex.numbers[flashStep], first: false);
       }
     });
   }

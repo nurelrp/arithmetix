@@ -277,13 +277,43 @@ class LeagueRow {
   LeagueRow(this.id, this.name, this.xp, [this.avatar]);
 }
 
-Future<List<LeagueRow>> league() async {
+/// This week's league. With a tier (from supabase/social.sql) only the players of that tier.
+Future<List<LeagueRow>> league({int? tier}) async {
   save.tick();
   Future<http.Response> get(String cols) => http
-      .get(Uri.parse('$_url/rest/v1/arx_profiles?select=$cols&week=eq.${save.week}&week_xp=gt.0&order=week_xp.desc&limit=30'), headers: _h(auth: save.signedIn))
+      .get(Uri.parse('$_url/rest/v1/arx_profiles?select=$cols&week=eq.${save.week}&week_xp=gt.0${tier == null ? '' : '&tier=eq.$tier'}&order=week_xp.desc&limit=30'), headers: _h(auth: save.signedIn))
       .timeout(_t);
   var r = await get('id,name,week_xp,avatar');
   if (r.statusCode == 400 && r.body.contains('avatar')) r = await get('id,name,week_xp');
   if (r.statusCode != 200) throw CloudError(tr('Нет связи с лигой ({c})', {'c': r.statusCode}));
   return [for (final x in _body(r) as List) LeagueRow('${x['id']}', '${x['name']}', (x['week_xp'] as num).toInt(), (x['avatar'] as num?)?.toInt())];
 }
+
+// ---------- signed-in requests for friends, duels and classes (social.dart) ----------
+/// Thrown when the tables of supabase/social.sql are not there yet.
+class NotReady extends CloudError {
+  NotReady() : super(tr('Эта часть ещё настраивается. Загляни чуть позже!'));
+}
+
+/// A signed-in request to the database: a table path or `rpc/name`.
+Future<http.Response> api(String method, String path, {Object? body, Map<String, String> extra = const {}}) async {
+  if (!await _fresh()) throw CloudError(tr('Войди в аккаунт — это работает только с аккаунтом'));
+  final u = Uri.parse('$_url/rest/v1/$path');
+  final h = _h(auth: true, extra: extra);
+  final b = body == null ? null : jsonEncode(body);
+  final Future<http.Response> f = switch (method) {
+    'GET' => http.get(u, headers: h),
+    'POST' => http.post(u, headers: h, body: b),
+    'PATCH' => http.patch(u, headers: h, body: b),
+    _ => http.delete(u, headers: h),
+  };
+  final r = await f.timeout(_t);
+  if (r.statusCode >= 300) {
+    final t = r.body;
+    if (r.statusCode == 404 || t.contains('does not exist') || t.contains('PGRST202') || t.contains('PGRST205') || t.contains('PGRST204')) throw NotReady();
+    throw CloudError(tr('Не получилось ({c}). Попробуйте ещё раз', {'c': r.statusCode}));
+  }
+  return r;
+}
+
+dynamic jsonOf(http.Response r) => _body(r);

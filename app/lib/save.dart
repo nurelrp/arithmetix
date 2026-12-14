@@ -45,6 +45,11 @@ class Save {
   int qLessons = 0, qPerfect = 0, qBlitz = 0, qBlitzBest = 0, qFixed = 0;
   Set<String> achSeen = {}; // achievements already announced
   String lang = ''; // ru / ky / en; empty until chosen (device setting, not synced)
+  int tier = -1; // league tier from the server (-1: not known yet); kept with the account
+  String code = ''; // friend code from the server
+  bool speak = true; // Karen reads the flash numbers aloud
+  bool remind = false; // evening reminder (Android)
+  int remindAt = 19 * 60; // minutes after midnight
   // account
   String access = '', refresh = '', userId = '', email = '';
   int expiresAt = 0;
@@ -68,7 +73,7 @@ class Save {
         'mistakes': mistakes, 'fixed': fixed, 'blitzBest': blitzBest, 'blitzGames': blitzGames,
         'quests': quests, 'claimed': claimed.toList(), 'qLessons': qLessons, 'qPerfect': qPerfect, 'qBlitz': qBlitz, 'qBlitzBest': qBlitzBest, 'qFixed': qFixed,
         'achSeen': achSeen.toList(),
-        if (withAccount) ...{'lang': lang, 'access': access, 'refresh': refresh, 'userId': userId, 'email': email, 'expiresAt': expiresAt},
+        if (withAccount) ...{'tier': tier, 'code': code, 'speak': speak, 'remind': remind, 'remindAt': remindAt, 'lang': lang, 'access': access, 'refresh': refresh, 'userId': userId, 'email': email, 'expiresAt': expiresAt},
       };
 
   void fromJson(Map<String, dynamic> j, {bool withAccount = false}) {
@@ -113,6 +118,11 @@ class Save {
     achSeen = {...l('achSeen').map((e) => '$e')};
     updated = i('updated');
     if (withAccount) {
+      tier = i('tier', -1);
+      code = s('code');
+      speak = j['speak'] as bool? ?? true;
+      remind = j['remind'] as bool? ?? false;
+      remindAt = i('remindAt', 19 * 60);
       lang = s('lang');
       access = s('access');
       refresh = s('refresh');
