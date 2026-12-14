@@ -3,6 +3,7 @@
 // but only the signed-in owner may change their own rows.
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:http/http.dart' as http;
 import 'i18n.dart';
 import 'save.dart';
@@ -65,16 +66,57 @@ Future<String?> sessionFromLink(String fragment) async {
     if (r.statusCode != 200) return tr('Ссылка из письма не сработала. Войди с почтой и паролем.');
     final u = _body(r) as Map;
     _takeSession({'access_token': q['access_token'], 'refresh_token': q['refresh_token'], 'expires_in': int.tryParse('${q['expires_in']}') ?? 3600, 'user': u});
-    final metaName = '${(u['user_metadata'] as Map?)?['name'] ?? ''}'.trim();
+    final meta = (u['user_metadata'] as Map?) ?? const {};
+    var metaName = '${meta['name'] ?? meta['full_name'] ?? ''}'.trim(); // Google gives the full name
+    if (metaName.length > 16) metaName = metaName.split(' ').first;
+    if (metaName.length > 16) metaName = metaName.substring(0, 16);
     if (save.name.isEmpty && metaName.length >= 2) save.name = metaName;
     save.onboarded = true;
     await save.store(touch: false);
     await pullAndMerge();
+    if (q['type'] == 'recovery') passwordRecovery.value = true; // the link from «Забыли пароль?»: ask for a new one
     return '';
   } catch (_) {
     return tr('Нет связи. Проверь интернет и войди с почтой и паролем.');
   }
 }
+
+/// Set when the player came from the password reset email; the app then asks for a new password.
+final passwordRecovery = ValueNotifier<bool>(false);
+
+/// «Забыли пароль?»: Supabase sends an email whose link opens the site, signed in, to set a new password.
+Future<void> sendPasswordReset(String email) async {
+  final r = await http
+      .post(Uri.parse('$_url/auth/v1/recover?redirect_to=${Uri.encodeComponent(siteUrl)}'), headers: _h(), body: jsonEncode({'email': email}))
+      .timeout(_t);
+  if (r.statusCode >= 300) throw CloudError(_authMessage(r));
+}
+
+Future<void> setNewPassword(String password) async {
+  if (!await _fresh()) throw CloudError(tr('Ссылка из письма устарела. Попроси новое письмо.'));
+  final r = await http.put(Uri.parse('$_url/auth/v1/user'), headers: _h(auth: true), body: jsonEncode({'password': password})).timeout(_t);
+  if (r.statusCode >= 300) throw CloudError(_authMessage(r));
+}
+
+// ---------- «Продолжить с Google» ----------
+// Google signs in through Supabase in the browser and comes back with the session in the address:
+// on the site to the site itself, in the Android app to arithmetix://login (the app catches that link).
+const appRedirect = 'arithmetix://login';
+bool? _google;
+
+/// Whether Google is switched on in Supabase (Authentication → Sign In / Providers). Until then the button is hidden.
+Future<bool> googleEnabled() async {
+  if (_google != null) return _google!;
+  try {
+    final r = await http.get(Uri.parse('$_url/auth/v1/settings'), headers: _h()).timeout(const Duration(seconds: 8));
+    _google = r.statusCode == 200 && ((_body(r) as Map)['external'] as Map?)?['google'] == true;
+  } catch (_) {
+    return false; // offline: ask again next time
+  }
+  return _google!;
+}
+
+Uri googleUrl({required bool web}) => Uri.parse('$_url/auth/v1/authorize?provider=google&redirect_to=${Uri.encodeComponent(web ? siteUrl : appRedirect)}');
 
 /// Returns true when signed in right away, false when the email must be confirmed first.
 Future<bool> signUp(String email, String password, String name) async {
@@ -87,7 +129,7 @@ Future<bool> signUp(String email, String password, String name) async {
   _takeSession(b);
   save.name = name;
   await save.store();
-  await pushAll();
+  await _tryPush();
   return true;
 }
 
@@ -113,6 +155,14 @@ Future<bool> _fresh() async {
   if (DateTime.now().millisecondsSinceEpoch < save.expiresAt - 60000) return true;
   try {
     final r = await http.post(Uri.parse('$_url/auth/v1/token?grant_type=refresh_token'), headers: _h(), body: jsonEncode({'refresh_token': save.refresh})).timeout(_t);
+    if (r.statusCode >= 400 && r.statusCode < 500) {
+      // the session is no longer valid (e.g. the password changed): sign out here so the profile asks to sign in again
+      save.access = save.refresh = save.userId = '';
+      save.expiresAt = 0;
+      await save.store(touch: false);
+      syncFailed.value = true;
+      return false;
+    }
     if (r.statusCode >= 300) return false;
     _takeSession(_body(r) as Map);
     await save.store(touch: false);
@@ -133,40 +183,91 @@ Future<void> pushAll() async {
   if (r.statusCode >= 400 && r.body.contains('avatar')) {
     r = await http.post(Uri.parse('$_url/rest/v1/arx_profiles'), headers: _h(auth: true, extra: up), body: jsonEncode(prof)).timeout(_t);
   }
-  await http
+  final pr = await http
       .post(Uri.parse('$_url/rest/v1/arx_progress'), headers: _h(auth: true, extra: up), body: jsonEncode({'id': save.userId, 'data': save.toJson(withAccount: false)}))
       .timeout(_t);
+  if (r.statusCode >= 300 || pr.statusCode >= 300) throw CloudError(tr('Не удалось сохранить прогресс ({c})', {'c': r.statusCode >= 300 ? r.statusCode : pr.statusCode}));
+  lastSync.value = DateTime.now();
+  syncFailed.value = false;
 }
 
-/// After signing in: the newer copy wins; finished lessons from both are kept.
+/// When progress last reached the cloud in this session (null: not yet).
+final lastSync = ValueNotifier<DateTime?>(null);
+
+/// Joins the cloud copy into this device's progress. The newer copy gives the settings, and nothing earned is lost:
+/// lessons, purchases and mistakes from both copies are kept, and every counter takes the larger value.
+void mergeProgress(Save s, Map<String, dynamic> remote) {
+  final r = Save()..fromJson(remote);
+  final newer = r.updated > s.updated;
+  int mx(int a, int b) => a > b ? a : b;
+  final keep = (
+    done: {...s.done, ...r.done},
+    owned: {...s.owned, ...r.owned},
+    xp: mx(s.xp, r.xp), gems: mx(s.gems, r.gems), lessons: mx(s.lessons, r.lessons), perfect: mx(s.perfect, r.perfect),
+    best: mx(s.bestStreak, r.bestStreak), fixed: mx(s.fixed, r.fixed), blitz: mx(s.blitzBest, r.blitzBest), games: mx(s.blitzGames, r.blitzGames),
+    // the streak, weekly and daily XP count only while they are current
+    streak: s.lastDay == r.lastDay ? mx(s.streak, r.streak) : (s.lastDay.compareTo(r.lastDay) > 0 ? s.streak : r.streak),
+    lastDay: s.lastDay.compareTo(r.lastDay) > 0 ? s.lastDay : r.lastDay,
+    weekXp: s.week == r.week ? mx(s.weekXp, r.weekXp) : (s.week.compareTo(r.week) > 0 ? s.weekXp : r.weekXp),
+    week: s.week.compareTo(r.week) > 0 ? s.week : r.week,
+    mistakes: [...s.mistakes, for (final m in r.mistakes) if (!s.mistakes.any((x) => x['key'] == m['key'])) m],
+    achSeen: {...s.achSeen, ...r.achSeen},
+    name: s.name, avatar: s.avatar,
+  );
+  if (newer) s.fromJson(remote); // account fields stay: fromJson does not touch them by default
+  s
+    ..done = keep.done
+    ..owned = keep.owned
+    ..xp = keep.xp
+    ..gems = keep.gems
+    ..lessons = keep.lessons
+    ..perfect = keep.perfect
+    ..bestStreak = keep.best
+    ..fixed = keep.fixed
+    ..blitzBest = keep.blitz
+    ..blitzGames = keep.games
+    ..streak = keep.streak
+    ..lastDay = keep.lastDay
+    ..weekXp = keep.weekXp
+    ..week = keep.week
+    ..mistakes = keep.mistakes.take(40).toList()
+    ..achSeen = keep.achSeen;
+  if (s.name.isEmpty) s.name = keep.name;
+  if (s.bestStreak < s.streak) s.bestStreak = s.streak;
+}
+
+/// After signing in: the cloud copy is joined with this device's progress, then both are the same.
 Future<void> pullAndMerge() async {
   if (!await _fresh()) return;
   final r = await http.get(Uri.parse('$_url/rest/v1/arx_progress?select=data&id=eq.${save.userId}'), headers: _h(auth: true)).timeout(_t);
   if (r.statusCode == 200) {
     final rows = _body(r) as List;
     if (rows.isNotEmpty) {
-      final remote = (rows.first as Map)['data'] as Map<String, dynamic>;
-      final rUpdated = (remote['updated'] as num?)?.toInt() ?? 0;
-      final localDone = {...save.done};
-      if (rUpdated > save.updated) {
-        save.fromJson(remote);
-        save.done.addAll(localDone);
-      } else {
-        save.done.addAll({...((remote['done'] as List?) ?? []).map((e) => '$e')});
-      }
+      mergeProgress(save, (rows.first as Map)['data'] as Map<String, dynamic>);
     }
   }
   final p = await http.get(Uri.parse('$_url/rest/v1/arx_profiles?select=name&id=eq.${save.userId}'), headers: _h(auth: true)).timeout(_t);
   if (p.statusCode == 200 && (_body(p) as List).isNotEmpty && save.name.isEmpty) save.name = '${((_body(p) as List).first as Map)['name']}';
   save.tick();
   await save.store(touch: false);
-  await pushAll();
+  await _tryPush();
 }
+
+// Sign-in itself has worked; a failed upload is shown in the profile and retried after the next lesson.
+Future<void> _tryPush() async {
+  try {
+    await pushAll();
+  } catch (_) {
+    syncFailed.value = true;
+  }
+}
+
+final syncFailed = ValueNotifier<bool>(false);
 
 /// Quiet background sync after a lesson; errors are ignored (the next sync catches up).
 void syncSoon() {
   if (!save.signedIn) return;
-  unawaited(pushAll().catchError((_) {}));
+  unawaited(_tryPush());
 }
 
 class LeagueRow {

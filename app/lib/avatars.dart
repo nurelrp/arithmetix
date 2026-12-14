@@ -13,17 +13,23 @@ const _bg = [Color(0xFFD8F5F0), Color(0xFFFFE6D6), Color(0xFFE3E9F4), Color(0xFF
 
 String avatarName(int i) => tr(avatarNames[i.clamp(0, avatarCount - 1)]);
 
+// Accessories from the shop, worn over any avatar. Names in Russian (shown through tr()), prices in gems.
+const accNames = ['Звёздочки', 'Шарф', 'Медаль', 'Золотая рамка', 'Шапка выпускника', 'Корона'];
+const accPrices = [30, 50, 60, 80, 120, 150];
+int get accCount => accNames.length;
+
 class AvatarPic extends StatelessWidget {
   final int id;
   final double size;
   final bool ring; // violet ring when selected
-  const AvatarPic(this.id, {super.key, this.size = 56, this.ring = false});
+  final int acc; // accessory from the shop, -1 none
+  const AvatarPic(this.id, {super.key, this.size = 56, this.ring = false, this.acc = -1});
   @override
   Widget build(BuildContext context) => Container(
         width: size,
         height: size,
         decoration: BoxDecoration(shape: BoxShape.circle, border: ring ? Border.all(color: C.p, width: size * .06) : null),
-        child: ClipOval(child: CustomPaint(painter: _AvatarPainter(id.clamp(0, avatarCount - 1)))),
+        child: ClipOval(child: CustomPaint(painter: _AvatarPainter(id.clamp(0, avatarCount - 1)), foregroundPainter: acc >= 0 && acc < accNames.length ? _AccPainter(acc) : null)),
       );
 }
 
@@ -295,6 +301,68 @@ class _AvatarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_AvatarPainter o) => o.id != id;
+}
+
+class _AccPainter extends CustomPainter {
+  final int acc;
+  _AccPainter(this.acc);
+
+  void _star(Canvas c, double x, double y, double r, Paint p) {
+    final path = Path();
+    for (var i = 0; i < 10; i++) {
+      final a = -math.pi / 2 + i * math.pi / 5, rr = i.isEven ? r : r * .45;
+      final pt = Offset(x + math.cos(a) * rr, y + math.sin(a) * rr);
+      i == 0 ? path.moveTo(pt.dx, pt.dy) : path.lineTo(pt.dx, pt.dy);
+    }
+    c.drawPath(path..close(), p);
+  }
+
+  @override
+  void paint(Canvas c, Size size) {
+    c.scale(size.width / 100);
+    final p = Paint()..isAntiAlias = true;
+    const ink = Color(0xFF1F1D2B);
+    switch (acc) {
+      case 0: // stars around the head
+        p.color = C.gold;
+        _star(c, 14, 18, 7, p);
+        _star(c, 87, 24, 5.5, p);
+        _star(c, 12, 74, 4.5, p);
+      case 1: // a red scarf
+        c.drawPath(
+            Path()
+              ..moveTo(16, 84)
+              ..quadraticBezierTo(50, 96, 84, 84)
+              ..lineTo(84, 94)
+              ..quadraticBezierTo(50, 106, 16, 94)
+              ..close(),
+            p..color = C.red);
+        c.drawRect(const Rect.fromLTWH(62, 90, 10, 12), p..color = const Color(0xFFD93A3A));
+      case 2: // a gold medal on a ribbon
+        c.drawPath(Path()..moveTo(40, 78)..lineTo(50, 90)..lineTo(60, 78)..lineTo(55, 78)..lineTo(50, 84)..lineTo(45, 78)..close(), p..color = const Color(0xFF3AA0FF));
+        c.drawCircle(const Offset(50, 93), 8, p..color = C.gold);
+        c.drawCircle(const Offset(50, 93), 4.5, p..color = const Color(0xFFFFE08A));
+      case 3: // a gold frame
+        c.drawCircle(const Offset(50, 50), 47, p
+          ..color = C.gold
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 6);
+      case 4: // a graduation cap
+        c.drawRect(const Rect.fromLTWH(36, 10, 28, 10), p..color = ink);
+        c.drawPath(Path()..moveTo(20, 10)..lineTo(50, 0)..lineTo(80, 10)..lineTo(50, 20)..close(), p..color = const Color(0xFF2E2B40));
+        c.drawLine(const Offset(50, 10), const Offset(72, 14), Paint()..color = C.gold..strokeWidth = 2);
+        c.drawLine(const Offset(72, 14), const Offset(72, 26), Paint()..color = C.gold..strokeWidth = 2);
+        c.drawCircle(const Offset(72, 27), 2.6, p..color = C.gold);
+      default: // a crown
+        c.drawPath(Path()..moveTo(34, 20)..lineTo(32, 4)..lineTo(41, 12)..lineTo(50, 2)..lineTo(59, 12)..lineTo(68, 4)..lineTo(66, 20)..close(), p..color = C.gold);
+        c.drawCircle(const Offset(50, 14), 2.6, p..color = C.red);
+        c.drawCircle(const Offset(40, 16), 2, p..color = const Color(0xFF3AA0FF));
+        c.drawCircle(const Offset(60, 16), 2, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_AccPainter o) => o.acc != acc;
 }
 
 // A grid of the ten friends; tapping one selects it.

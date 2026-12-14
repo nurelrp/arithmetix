@@ -17,7 +17,9 @@ class Ex {
   final double interval;
   final String title, text; // teach cards
   final bool showDigits;
-  const Ex(this.kind, {this.prompt = '', this.answer = 0, this.rods = 1, this.value = 0, this.options = const [], this.numbers = const [], this.interval = 1.1, this.title = '', this.text = '', this.showDigits = false});
+  final String tag; // review: the mistake key; placement: the unit tested
+  const Ex(this.kind, {this.prompt = '', this.answer = 0, this.rods = 1, this.value = 0, this.options = const [], this.numbers = const [], this.interval = 1.1, this.title = '', this.text = '', this.showDigits = false, this.tag = ''});
+  Ex tagged(String t) => Ex(kind, prompt: prompt, answer: answer, rods: rods, value: value, options: options, numbers: numbers, interval: interval, title: title, text: text, showDigits: showDigits, tag: t);
   bool get graded => kind != ExKind.teach;
 }
 
@@ -186,6 +188,20 @@ Lesson _flash(String id, String title, String tip, {int count = 2, bool two = fa
       return out;
     });
 
+// Bigger numbers on 3–4 rods: column by column, left to right.
+Lesson _bigCalc(String id, String title, String tip, {required int digits, String? teach}) => Lesson(id, title, tip, (r) {
+      final out = <Ex>[];
+      if (teach != null) out.add(Ex(ExKind.teach, title: tr(title), text: tr(teach)));
+      final top = math.pow(10, digits).toInt() - 1, low = math.pow(10, digits - 1).toInt();
+      for (var i = 0; i < 7; i++) {
+        final sub = i.isOdd;
+        final a = _rand(r, low + low ~/ 2, top - low ~/ 2);
+        final b = sub ? _rand(r, low ~/ 10 + 1, a - low) : _rand(r, low ~/ 10 + 1, top - a);
+        out.add(Ex(ExKind.calcAbacus, prompt: sub ? '$a − $b' : '$a + $b', answer: sub ? a - b : a + b, rods: digits));
+      }
+      return out;
+    });
+
 // Mental tricks: a teach card with the rule and a worked example, then 8 questions (keypad and choice).
 Lesson _trick(String id, String title, String tip, String rule, (String, int) Function(math.Random r) q) => Lesson(id, title, tip, (r) {
       final ex = q(r);
@@ -196,6 +212,16 @@ Lesson _trick(String id, String title, String tip, String rule, (String, int) Fu
       }
       return out;
     });
+
+// The multiplication table for the given numbers, and division as its reverse.
+(String, int) Function(math.Random) _times(int lo, int hi) => (r) {
+      final a = _rand(r, lo, hi), b = _rand(r, 2, 9);
+      return r.nextBool() ? ('$a × $b', a * b) : ('$b × $a', a * b);
+    };
+(String, int) Function(math.Random) _divide(int lo, int hi) => (r) {
+      final b = _rand(r, lo, hi), c = _rand(r, 2, 9);
+      return ('${b * c} ÷ $b', c);
+    };
 
 // ---------- the course ----------
 final abacusTrack = Track('abacus', 'Абакус', [
@@ -239,6 +265,21 @@ final abacusTrack = Track('abacus', 'Абакус', [
     _flash('f3', 'Четыре числа', 'Пятёрка и десятка тоже работают в уме.', count: 4, allowed: {F.direct, F.five, F.ten}, interval: 1.0),
     _flash('f4', 'Двузначные', 'Десятки и единицы — два стержня в голове.', count: 3, two: true, interval: 1.4),
   ]),
+  Unit('Тысячи', 'Четыре и пять стержней', [
+    _numbers('g1', 'Числа до 9999', 'Четвёртый стержень справа — тысячи.', 1000, 9999, 4,
+        teach: 'Каждый стержень левее в 10 раз старше. Четвёртый справа — тысячи: 2025 — это 2 тысячи, 0 сотен, 2 десятка и 5 единиц.'),
+    _numbers('g2', 'Пятизначные числа', 'Пятый стержень справа — десятки тысяч.', 10000, 99999, 5),
+    _bigCalc('g3', 'Трёхзначные', 'Считай слева направо: сотни, десятки, единицы.', digits: 3,
+        teach: 'Большие числа считаем так же, слева направо: сначала сотни, потом десятки, потом единицы. 352 + 214: +2 на сотнях, +1 на десятках, +4 на единицах.'),
+    _bigCalc('g4', 'Четырёхзначные', 'Тысячи, сотни, десятки, единицы — по очереди.', digits: 4),
+  ]),
+  Unit('Олимпиадный флеш', 'Длинные цепочки, как на соревнованиях', [
+    _flash('h1', 'Пять чисел', 'Держи в голове только сумму, а не все числа.', count: 5, allowed: {F.direct, F.five, F.ten, F.tenFive}, interval: 1.1,
+        teach: 'На олимпиадах числа идут длинной цепочкой. Не запоминай их — после каждого числа двигай воображаемые бусины и держи в голове только сумму.'),
+    _flash('h2', 'Семь чисел', 'Ровный темп: одно число — одно движение.', count: 7, allowed: {F.direct, F.five, F.ten, F.tenFive}, interval: 1.0),
+    _flash('h3', 'Десять чисел', 'Как на настоящей олимпиаде!', count: 10, allowed: {F.direct, F.five, F.ten, F.tenFive}, interval: .9),
+    _flash('h4', 'Пять двузначных', 'Два стержня в голове, пять чисел подряд.', count: 5, two: true, interval: 1.3),
+  ]),
 ]);
 
 final mentalTrack = Track('mental', 'Быстрый счёт', [
@@ -258,6 +299,19 @@ final mentalTrack = Track('mental', 'Быстрый счёт', [
     _trick('m4', 'Двузначные в уме', 'Сначала десятки, потом единицы.', 'Складываем по частям: 36 + 47 = 36 + 40 + 7 = 83.', (r) {
       final a = _rand(r, 15, 59), b = _rand(r, 15, 99 - a);
       return ('$a + $b', a + b);
+    }),
+  ]),
+  Unit('Таблица умножения', 'Основа быстрого счёта', [
+    _trick('t1', 'Умножаем на 2–5', 'Умножение — это сложение одинаковых чисел.', 'Умножить — значит сложить одинаковые числа: 4 × 3 = 4 + 4 + 4 = 12.', _times(2, 5)),
+    _trick('t2', 'Умножаем на 6–9', 'Поменяй числа местами, если так легче.', 'Если трудно, поменяй числа местами — ответ не изменится: 7 × 6 = 6 × 7 = 42. А 9 × 6 = 60 − 6 = 54.', _times(6, 9)),
+    _trick('t3', 'Вся таблица', 'Отвечай быстро — таблицу нужно знать наизусть.', 'Теперь вся таблица вперемешку. Чем быстрее вспоминаешь ответ, тем быстрее считаешь всё остальное.', _times(2, 9)),
+  ]),
+  Unit('Деление', 'Умножение наоборот', [
+    _trick('v1', 'Делим на 2–5', 'Вспомни таблицу умножения.', 'Деление — это умножение наоборот: 20 ÷ 4 = 5, потому что 5 × 4 = 20.', _divide(2, 5)),
+    _trick('v2', 'Делим на 6–9', 'Какое число умножить на делитель?', 'Спроси себя: на сколько умножить делитель, чтобы получилось делимое? 56 ÷ 8 = 7, потому что 7 × 8 = 56.', _divide(6, 9)),
+    _trick('v3', 'Двузначное на однозначное', 'Раздели на удобные части.', 'Разбей число на удобные части: 84 ÷ 4 = 80 ÷ 4 + 4 ÷ 4 = 20 + 1 = 21.', (r) {
+      final b = _rand(r, 2, 8), c = _rand(r, 11, 99 ~/ b);
+      return ('${b * c} ÷ $b', c);
     }),
   ]),
   Unit('Умножение', 'Хитрые приёмы', [

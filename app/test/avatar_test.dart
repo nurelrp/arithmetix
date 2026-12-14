@@ -21,17 +21,20 @@ void main() {
     await t.pump(const Duration(milliseconds: 100));
     await t.enterText(find.byType(TextField), 'Айбек');
     await t.pump();
-    await t.tap(find.text('ДАЛЬШЕ'));
+    await t.tap(find.text('ДАЛЬШЕ').last);
     await t.pump(const Duration(milliseconds: 400));
     await t.pump(const Duration(milliseconds: 100));
     for (var i = 0; i < 20; i++) { await t.pump(const Duration(milliseconds: 100)); }
     await t.tap(find.text('Лиса'));
     await t.pump();
     expect(save.avatar, 1);
-    await t.tap(find.text('ДАЛЬШЕ'));
+    await t.tap(find.text('ДАЛЬШЕ').last);
     await t.pump(const Duration(milliseconds: 400));
     await t.pump(const Duration(milliseconds: 100));
-    await t.tap(find.text('ПОЕХАЛИ!'));
+    await t.tap(find.text('ДАЛЬШЕ').last);
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.tap(find.text('Я новичок'));
     await t.pump(const Duration(milliseconds: 400));
     await t.pump(const Duration(milliseconds: 100));
     final stored = await t.runAsync(() async => (await SharedPreferences.getInstance()).getString('arx.v1'));

@@ -1,6 +1,7 @@
 // Arithmetix — learn mental arithmetic with Karen the owl: a soroban course and mental tricks,
 // short lessons, hearts, XP, a daily streak and a weekly league.
 import 'dart:async';
+import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -11,6 +12,11 @@ import 'avatars.dart';
 import 'i18n.dart';
 import 'karen.dart';
 import 'lesson_screen.dart';
+import 'mistakes.dart';
+import 'placement.dart';
+import 'quests.dart';
+import 'tasks_tab.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'save.dart';
 import 'sound.dart';
 import 'theme.dart';
@@ -29,35 +35,50 @@ Future<void> main() async {
     linkResult = await sessionFromLink(Uri.base.fragment);
     if (linkResult != null) SystemNavigator.routeInformationUpdated(uri: Uri.parse('/'), replace: true);
   }
-  runApp(ArithmetixApp(message: linkResult == '' ? tr('Почта подтверждена! Добро пожаловать в лигу.') : linkResult));
+  _toast = linkResult == '' ? (passwordRecovery.value ? null : tr('Ты вошёл в аккаунт! Добро пожаловать в лигу.')) : linkResult;
+  runApp(const ArithmetixApp());
   if (save.signedIn && linkResult == null) unawaited(pullAndMerge().catchError((_) {}));
+  // Android: «Продолжить с Google» comes back to arithmetix://login with the session
+  if (!kIsWeb) {
+    AppLinks().uriLinkStream.listen((u) async {
+      if (u.scheme != 'arithmetix') return;
+      final res = await sessionFromLink(u.fragment.isNotEmpty ? u.fragment : u.query);
+      if (res == null) return;
+      _toast = res == '' ? tr('Ты вошёл в аккаунт! Добро пожаловать в лигу.') : res;
+      signedInEpoch.value++; // rebuild the app as signed in
+    });
+  }
 }
 
+String? _toast; // a message shown once on the next screen (after a sign-in link)
+final signedInEpoch = ValueNotifier<int>(0);
+
 class ArithmetixApp extends StatelessWidget {
-  final String? message; // shown once at start (e.g. after the email link)
-  const ArithmetixApp({super.key, this.message});
+  const ArithmetixApp({super.key});
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<Lang>(
-      valueListenable: appLang,
-      // keyed by language: every open screen is rebuilt in the new language at once
-      builder: (_, l, _) => MaterialApp(
-        key: ValueKey(l),
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: Listenable.merge([appLang, signedInEpoch]),
+      // keyed by language: every open screen is rebuilt in the new language at once (and after signing in by a link)
+      builder: (_, _) => MaterialApp(
+        key: ValueKey('${appLang.value.name}/${signedInEpoch.value}'),
         title: 'Arithmetix',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(fontFamily: 'Nunito', colorScheme: ColorScheme.fromSeed(seedColor: C.p), scaffoldBackgroundColor: C.bg, useMaterial3: true),
         home: Builder(builder: (context) {
-          if (message != null && !_toastShown) {
-            _toastShown = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (context.mounted) toast(context, message!);
-            });
-          }
+          final m = _toast;
+          _toast = null; // shown once, not again after a language switch
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!context.mounted) return;
+            if (m != null) toast(context, m);
+            if (passwordRecovery.value) {
+              passwordRecovery.value = false;
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const NewPasswordScreen()));
+            }
+          });
           return save.onboarded ? const Home() : const Welcome();
         }),
       ));
 }
-
-bool _toastShown = false; // the start message is shown once, not again after a language switch
 
 void setLang(Lang l) {
   save.lang = l.name;
@@ -102,12 +123,12 @@ class _WelcomeState extends State<Welcome> {
   int goal = 20;
   final name = TextEditingController();
 
-  void go() {
+  void go({bool test = false}) {
     save.name = name.text.trim();
     save.dailyGoal = goal;
     save.onboarded = true;
     save.store();
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const Home()));
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => Home(startPlacement: test)));
   }
 
   @override
@@ -180,7 +201,36 @@ class _WelcomeState extends State<Welcome> {
             ),
           ),
         const Spacer(),
-        BigButton(tr('Поехали!'), onTap: go),
+        BigButton(tr('Дальше'), onTap: () => setState(() => step = 4)),
+      ]),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(height: 20),
+        KarenSays(tr('Ты уже умеешь считать на абакусе или в уме?'), mood: Mood.think),
+        const SizedBox(height: 22),
+        for (final (test, icon, t, d) in [
+          (false, Icons.eco_rounded, tr('Я новичок'), tr('Начнём с самого начала')),
+          (true, Icons.quiz_rounded, tr('Уже умею'), tr('Короткий тест откроет знакомые темы')),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Chunky(
+              onTap: () => go(test: test),
+              color: Colors.white,
+              edge: C.line,
+              border: C.line,
+              depth: 4,
+              child: Row(children: [
+                Icon(icon, color: C.p, size: 36),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(t, textAlign: TextAlign.start, style: tx(19, w: FontWeight.w900)),
+                    Text(d, textAlign: TextAlign.start, style: tx(14, w: FontWeight.w700, color: C.mut)),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
       ]),
     ];
     return Scaffold(body: SafeArea(child: Padding(padding: const EdgeInsets.all(24), child: AnimatedSwitcher(duration: const Duration(milliseconds: 250), child: KeyedSubtree(key: ValueKey(step), child: pages[step])))));
@@ -189,7 +239,8 @@ class _WelcomeState extends State<Welcome> {
 
 // ---------- the app with three tabs ----------
 class Home extends StatefulWidget {
-  const Home({super.key});
+  final bool startPlacement; // chose «Уже умею» on the first screens
+  const Home({super.key, this.startPlacement = false});
   @override
   State<Home> createState() => _HomeState();
 }
@@ -204,7 +255,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _tick = Timer.periodic(const Duration(seconds: 30), (_) => refresh());
-    WidgetsBinding.instance.addPostFrameCallback((_) => checkForUpdate(context));
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (save.freezeUsed > 0) {
+        toast(context, tr('Заморозка спасла твою серию! Дней пропущено: {n}', {'n': save.freezeUsed}));
+        save.freezeUsed = 0;
+        save.store(touch: false);
+      }
+      if (widget.startPlacement) {
+        await Navigator.push(context, MaterialPageRoute(builder: (_) => LessonScreen(lesson: placementLesson(), mode: LessonMode.placement)));
+        refresh();
+      } else {
+        checkForUpdate(context);
+      }
+    });
   }
 
   @override
@@ -227,14 +291,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [LearnTab(onChange: refresh), const LeagueTab(), ProfileTab(onChange: refresh)];
+    final pages = [LearnTab(onChange: refresh), TasksTab(onChange: refresh), const LeagueTab(), ProfileTab(onChange: refresh)];
+    final dot = questsToClaim > 0 || dueMistakes > 0; // something waits on the «Задания» tab
     return Scaffold(
       body: SafeArea(child: pages[tab]),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(border: Border(top: BorderSide(color: C.line, width: 2))),
         child: SafeArea(
           child: Row(children: [
-            for (final (k, icon, label) in [(0, Icons.school_rounded, tr('Учёба')), (1, Icons.emoji_events_rounded, tr('Лига')), (2, Icons.person_rounded, tr('Профиль'))])
+            for (final (k, icon, label) in [(0, Icons.school_rounded, tr('Учёба')), (1, Icons.flag_rounded, tr('Задания')), (2, Icons.emoji_events_rounded, tr('Лига')), (3, Icons.person_rounded, tr('Профиль'))])
               Expanded(
                 child: InkWell(
                   onTap: () {
@@ -244,8 +309,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(icon, color: tab == k ? C.p : C.lockD, size: 30),
-                      Text(label, style: tx(13, w: FontWeight.w900, color: tab == k ? C.p : C.mut)),
+                      Badge(isLabelVisible: k == 1 && dot, backgroundColor: C.red, smallSize: 10, child: Icon(icon, color: tab == k ? C.p : C.lockD, size: 30)),
+                      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: tx(13, w: FontWeight.w900, color: tab == k ? C.p : C.mut)),
                     ]),
                   ),
                 ),
@@ -518,7 +583,7 @@ class _LeagueTabState extends State<LeagueTab> {
                       SizedBox(width: 36, child: medal != null ? Icon(Icons.workspace_premium_rounded, color: medal, size: 30) : Text('${k + 1}', textAlign: TextAlign.center, style: tx(18, w: FontWeight.w900, color: C.mut))),
                       const SizedBox(width: 8),
                       if (me || r.avatar != null)
-                        AvatarPic(me ? save.avatar : r.avatar!, size: 40)
+                        AvatarPic(me ? save.avatar : r.avatar!, size: 40, acc: me ? save.acc : -1)
                       else
                         CircleAvatar(radius: 20, backgroundColor: C.p.withValues(alpha: .15), child: Text(r.name.isEmpty ? '?' : r.name.characters.first.toUpperCase(), style: tx(18, w: FontWeight.w900, color: C.p))),
                       const SizedBox(width: 12),
@@ -545,6 +610,46 @@ class ProfileTab extends StatefulWidget {
 }
 
 class _ProfileTabState extends State<ProfileTab> {
+  Future<void> signIn() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const AuthScreen()));
+    widget.onChange();
+    if (mounted) setState(() {});
+  }
+
+  // Is the progress safe? Without an account it lives only on this phone.
+  Widget _cloudStatus() {
+    if (!save.signedIn) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: const Color(0xFFFFF4E0), borderRadius: BorderRadius.circular(16), border: Border.all(color: C.gold, width: 2)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.cloud_off_rounded, color: C.goldD, size: 28),
+            const SizedBox(width: 10),
+            Expanded(child: Text(tr('Ты не вошёл в аккаунт'), style: tx(17, w: FontWeight.w900))),
+          ]),
+          const SizedBox(height: 4),
+          Text(tr('Прогресс хранится только на этом телефоне. Войди, чтобы он не потерялся и ты попал в лигу.'), style: tx(14, w: FontWeight.w700, color: C.mut)),
+          const SizedBox(height: 10),
+          BigButton(tr('Войти'), onTap: signIn),
+        ]),
+      );
+    }
+    return ListenableBuilder(
+      listenable: Listenable.merge([lastSync, syncFailed]),
+      builder: (_, _) {
+        final bad = syncFailed.value;
+        return Row(children: [
+          Icon(bad ? Icons.cloud_off_rounded : Icons.cloud_done_rounded, color: bad ? C.red : C.green, size: 24),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text(bad ? tr('Не удалось сохранить в облако. Проверь интернет — попробуем после следующего урока.') : lastSync.value != null ? tr('Прогресс сохранён в облаке') : tr('Прогресс сохраняется в облако'),
+                  style: tx(14, w: FontWeight.w800, color: bad ? C.red : C.greenD))),
+        ]);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     Widget stat(IconData i, Color c, String v, String l) => Expanded(
@@ -587,7 +692,7 @@ class _ProfileTabState extends State<ProfileTab> {
         GestureDetector(
           onTap: pickAvatar,
           child: Stack(clipBehavior: Clip.none, children: [
-            AvatarPic(save.avatar, size: 90),
+            AvatarPic(save.avatar, size: 90, acc: save.acc),
             Positioned(right: -2, bottom: -2, child: Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(color: C.p, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3)), child: const Icon(Icons.edit_rounded, size: 16, color: Colors.white))),
           ]),
         ),
@@ -599,6 +704,8 @@ class _ProfileTabState extends State<ProfileTab> {
           ]),
         ),
       ]),
+      const SizedBox(height: 14),
+      _cloudStatus(),
       const SizedBox(height: 16),
       Text(tr('Цель на сегодня'), style: tx(20, w: FontWeight.w900)),
       const SizedBox(height: 8),
@@ -611,6 +718,15 @@ class _ProfileTabState extends State<ProfileTab> {
       Row(children: [stat(Icons.local_fire_department_rounded, C.flame, '${save.streak}', tr('серия дней')), stat(Icons.bolt_rounded, C.gold, '${save.xp}', tr('всего опыта'))]),
       Row(children: [stat(Icons.school_rounded, C.p, '${save.lessons}', tr('уроков')), stat(Icons.verified_rounded, C.green, '${save.perfect}', tr('без ошибок'))]),
       Row(children: [stat(Icons.whatshot_rounded, C.red, '${save.bestStreak}', tr('лучшая серия')), stat(Icons.diamond_rounded, const Color(0xFF3AA0FF), '${save.gems}', tr('кристаллов'))]),
+      const SizedBox(height: 18),
+      Text(tr('Достижения · {a} из {b}', {'a': achievements.where((a) => a.earned).length, 'b': achievements.length}), style: tx(20, w: FontWeight.w900)),
+      const SizedBox(height: 8),
+      GridView(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 8, crossAxisSpacing: 8, mainAxisExtent: 88),
+        children: [for (final a in achievements) AchievementBadge(a)],
+      ),
       const SizedBox(height: 18),
       Text(tr('Настройки'), style: tx(20, w: FontWeight.w900)),
       const SizedBox(height: 8),
@@ -648,11 +764,7 @@ class _ProfileTabState extends State<ProfileTab> {
       ]),
       const SizedBox(height: 22),
       if (!save.signedIn)
-        BigButton(tr('Войти или создать аккаунт'), onTap: () async {
-          await Navigator.push(context, MaterialPageRoute(builder: (_) => const AuthScreen()));
-          widget.onChange();
-          if (mounted) setState(() {});
-        })
+        BigButton(tr('Войти или создать аккаунт'), onTap: signIn)
       else
         BigButton(tr('Выйти из аккаунта'), color: Colors.white, edge: C.line, textColor: C.red, onTap: () async {
           await signOut();
@@ -666,6 +778,8 @@ class _ProfileTabState extends State<ProfileTab> {
 }
 
 // ---------- sign in / sign up ----------
+// Two clear tabs, «Вход» and «Регистрация», «Продолжить с Google» above them (once Google is switched on in
+// Supabase) and «Забыли пароль?» under the sign-in form.
 class AuthScreen extends StatefulWidget {
   final bool login;
   const AuthScreen({super.key, this.login = false});
@@ -677,29 +791,24 @@ class _AuthScreenState extends State<AuthScreen> {
   late bool login = widget.login;
   final email = TextEditingController(), pass = TextEditingController();
   late final name = TextEditingController(text: save.name);
-  bool busy = false;
+  bool busy = false, google = false;
   String? error, info;
 
-  Future<void> submit() async {
+  @override
+  void initState() {
+    super.initState();
+    googleEnabled().then((v) {
+      if (mounted) setState(() => google = v);
+    });
+  }
+
+  Future<void> run(Future<void> Function() job) async {
     setState(() {
       busy = true;
       error = info = null;
     });
     try {
-      if (login) {
-        await signIn(email.text.trim(), pass.text);
-        if (mounted) Navigator.pop(context, true);
-      } else {
-        final ok = await signUp(email.text.trim(), pass.text, name.text.trim());
-        if (ok) {
-          if (mounted) Navigator.pop(context, true);
-        } else {
-          setState(() {
-            info = tr('Мы отправили письмо на {e}. Нажми на ссылку в письме — откроется сайт Arithmetix, и ты сразу войдёшь. В приложении на телефоне после этого просто войди с почтой и паролем.', {'e': email.text.trim()});
-            login = true;
-          });
-        }
-      }
+      await job();
     } on CloudError catch (e) {
       setState(() => error = e.message);
     } catch (_) {
@@ -709,7 +818,55 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> submit() => run(() async {
+        if (login) {
+          await signIn(email.text.trim(), pass.text);
+          if (mounted) Navigator.pop(context, true);
+        } else {
+          final ok = await signUp(email.text.trim(), pass.text, name.text.trim());
+          if (ok) {
+            if (mounted) Navigator.pop(context, true);
+          } else {
+            setState(() {
+              info = tr('Мы отправили письмо на {e}. Нажми на ссылку в письме — откроется сайт Arithmetix, и ты сразу войдёшь. В приложении на телефоне после этого просто войди с почтой и паролем.', {'e': email.text.trim()});
+              login = true;
+            });
+          }
+        }
+      });
+
+  Future<void> forgot() async {
+    final e = email.text.trim();
+    if (!e.contains('@')) {
+      setState(() => error = tr('Сначала впиши свою почту — пришлём на неё ссылку'));
+      return;
+    }
+    await run(() async {
+      await sendPasswordReset(e);
+      setState(() => info = tr('Письмо отправлено на {e}. Нажми на ссылку в нём — откроется сайт, где можно задать новый пароль.', {'e': e}));
+    });
+  }
+
+  Future<void> withGoogle() async {
+    sfx.tap();
+    // the site goes to Google in the same tab and comes back signed in; the app opens the browser and comes back by a link
+    await launchUrl(googleUrl(web: kIsWeb), mode: kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication, webOnlyWindowName: '_self');
+    if (!kIsWeb && mounted) Navigator.pop(context);
+  }
+
   InputDecoration _dec(String h) => InputDecoration(hintText: h, filled: true, fillColor: C.light, border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none));
+
+  Widget _tab(String text, bool on, VoidCallback tap) => Expanded(
+        child: GestureDetector(
+          onTap: tap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(color: on ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(12)),
+            child: Text(text, textAlign: TextAlign.center, style: tx(16, w: FontWeight.w900, color: on ? C.p : C.mut)),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -718,8 +875,45 @@ class _AuthScreenState extends State<AuthScreen> {
       appBar: AppBar(backgroundColor: Colors.white, surfaceTintColor: Colors.white, elevation: 0, iconTheme: const IconThemeData(color: C.mut)),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(22), children: [
-          KarenSays(login ? tr('С возвращением! Введи почту и пароль.') : tr('Создадим аккаунт: прогресс сохранится, и ты попадёшь в лигу.'), mood: Mood.wave),
-          const SizedBox(height: 22),
+          KarenSays(login ? tr('С возвращением! Войди, и прогресс подтянется из облака.') : tr('Создадим аккаунт: прогресс сохранится, и ты попадёшь в лигу.'), mood: Mood.wave),
+          const SizedBox(height: 20),
+          if (google) ...[
+            Chunky(
+              onTap: busy ? null : withGoogle,
+              color: Colors.white,
+              edge: C.line,
+              border: C.line,
+              depth: 4,
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text('G', style: tx(24, w: FontWeight.w900, color: const Color(0xFF4285F4))),
+                const SizedBox(width: 10),
+                Text(tr('Продолжить с Google'), style: tx(17, w: FontWeight.w900, color: C.ink)),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Row(children: [
+                const Expanded(child: Divider(color: C.line, thickness: 2)),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(tr('или с почтой'), style: tx(14, w: FontWeight.w800, color: C.mut))),
+                const Expanded(child: Divider(color: C.line, thickness: 2)),
+              ]),
+            ),
+          ],
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(color: C.light, borderRadius: BorderRadius.circular(16)),
+            child: Row(children: [
+              _tab(tr('Вход'), login, () => setState(() {
+                    login = true;
+                    error = null;
+                  })),
+              _tab(tr('Регистрация'), !login, () => setState(() {
+                    login = false;
+                    error = null;
+                  })),
+            ]),
+          ),
+          const SizedBox(height: 16),
           if (!login) ...[
             TextField(controller: name, maxLength: 16, style: tx(18), decoration: _dec(tr('Имя в лиге')), onChanged: (_) => setState(() {})),
             const SizedBox(height: 4),
@@ -727,20 +921,71 @@ class _AuthScreenState extends State<AuthScreen> {
           TextField(controller: email, keyboardType: TextInputType.emailAddress, autocorrect: false, style: tx(18), decoration: _dec(tr('Почта')), onChanged: (_) => setState(() {})),
           const SizedBox(height: 12),
           TextField(controller: pass, obscureText: true, style: tx(18), decoration: _dec(tr('Пароль (минимум 6 символов)')), onChanged: (_) => setState(() {})),
-          const SizedBox(height: 16),
+          if (login)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(onPressed: busy ? null : forgot, child: Text(tr('Забыли пароль?'), style: tx(15, w: FontWeight.w800, color: C.p))),
+            )
+          else
+            const SizedBox(height: 16),
           if (error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(error!, style: tx(15, w: FontWeight.w800, color: C.red))),
           if (info != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(info!, style: tx(15, w: FontWeight.w800, color: C.greenD))),
           busy ? const Center(child: CircularProgressIndicator(color: C.p)) : BigButton(login ? tr('Войти') : tr('Создать аккаунт'), onTap: valid ? submit : null),
-          const SizedBox(height: 12),
-          TextButton(
-            onPressed: () => setState(() {
-              login = !login;
-              error = null;
-            }),
-            child: Text(login ? tr('НЕТ АККАУНТА? СОЗДАТЬ') : tr('УЖЕ ЕСТЬ АККАУНТ? ВОЙТИ'), style: tx(15, w: FontWeight.w900, color: C.p)),
-          ),
         ]),
       ),
     );
   }
+}
+
+// Opened from the password reset email (on the site): set a new password.
+class NewPasswordScreen extends StatefulWidget {
+  const NewPasswordScreen({super.key});
+  @override
+  State<NewPasswordScreen> createState() => _NewPasswordScreenState();
+}
+
+class _NewPasswordScreenState extends State<NewPasswordScreen> {
+  final pass = TextEditingController();
+  bool busy = false;
+  String? error;
+
+  Future<void> submit() async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await setNewPassword(pass.text);
+      if (!mounted) return;
+      toast(context, tr('Пароль изменён! Теперь входи с новым паролем.'));
+      Navigator.pop(context);
+    } on CloudError catch (e) {
+      setState(() => error = e.message);
+    } catch (_) {
+      setState(() => error = tr('Нет связи. Проверь интернет и попробуй ещё раз'));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(backgroundColor: Colors.white, surfaceTintColor: Colors.white, elevation: 0, iconTheme: const IconThemeData(color: C.mut)),
+        body: SafeArea(
+          child: ListView(padding: const EdgeInsets.all(22), children: [
+            KarenSays(tr('Придумай новый пароль и запиши его, чтобы не забыть.'), mood: Mood.think),
+            const SizedBox(height: 22),
+            TextField(
+              controller: pass,
+              obscureText: true,
+              style: tx(18),
+              decoration: InputDecoration(hintText: tr('Новый пароль (минимум 6 символов)'), filled: true, fillColor: C.light, border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none)),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 16),
+            if (error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(error!, style: tx(15, w: FontWeight.w800, color: C.red))),
+            busy ? const Center(child: CircularProgressIndicator(color: C.p)) : BigButton(tr('Сохранить пароль'), onTap: pass.text.length >= 6 ? submit : null),
+          ]),
+        ),
+      );
 }

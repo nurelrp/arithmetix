@@ -9,15 +9,22 @@ import 'cloud.dart';
 import 'course.dart';
 import 'i18n.dart';
 import 'karen.dart';
+import 'mistakes.dart';
+import 'placement.dart';
+import 'quests.dart';
 import 'save.dart';
 import 'sound.dart';
 import 'theme.dart';
 
 List<String> get _praise => [for (final p in [tr('Отлично!'), tr('Верно!'), tr('Супер!'), tr('Так держать!'), tr('Молодец!'), tr('Точно в цель!'), tr('Здорово!')]) tr(p)];
 
+// course: a lesson of the course · review: «Работа над ошибками» · placement: the placement test
+enum LessonMode { course, review, placement }
+
 class LessonScreen extends StatefulWidget {
   final Lesson lesson;
-  const LessonScreen({super.key, required this.lesson});
+  final LessonMode mode;
+  const LessonScreen({super.key, required this.lesson, this.mode = LessonMode.course});
   @override
   State<LessonScreen> createState() => _LessonScreenState();
 }
@@ -26,6 +33,10 @@ class _LessonScreenState extends State<LessonScreen> {
   late final List<Ex> queue = widget.lesson.make(math.Random());
   late final int total = queue.where((e) => e.graded).length;
   int i = 0, solved = 0, mistakes = 0;
+  final tried = Set<Ex>.identity(); // exercises answered at least once (a review counts the first try)
+  final results = <String, bool>{}; // placement: unit tag → right
+  LessonMode get mode => widget.mode;
+  bool get usesHearts => mode == LessonMode.course;
   bool? right; // null: not checked yet
   String input = '';
   int abacus = 0;
@@ -59,9 +70,10 @@ class _LessonScreenState extends State<LessonScreen> {
         ExKind.teach => null,
       };
 
-  void check() {
+  void check({bool giveUp = false}) {
     if (ex.kind == ExKind.teach) return next();
-    final ok = given == ex.answer;
+    final ok = !giveUp && given == ex.answer;
+    final first = tried.add(ex);
     setState(() => right = ok);
     if (ok) {
       solved++;
@@ -71,14 +83,33 @@ class _LessonScreenState extends State<LessonScreen> {
       mistakes++;
       sfx.wrong();
       HapticFeedback.mediumImpact();
-      save.loseHeart();
-      save.store();
-      queue.add(ex); // try again at the end
+    }
+    switch (mode) {
+      case LessonMode.course:
+        if (!ok) {
+          save.loseHeart();
+          addMistake(ex);
+          save.store();
+          queue.add(ex); // try again at the end
+        }
+      case LessonMode.review:
+        if (first) reviewed(ex, right: ok);
+        if (!ok) queue.add(ex);
+        save.store();
+      case LessonMode.placement:
+        results[ex.tag] = ok;
+        // a miss ends this track's part of the test: the next units are harder
+        if (!ok) {
+          final t = placementTrack(ex);
+          for (var k = queue.length - 1; k > i; k--) {
+            if (placementTrack(queue[k]) == t) queue.removeAt(k);
+          }
+        }
     }
   }
 
   void next() {
-    if (save.hearts <= 0) {
+    if (usesHearts && save.hearts <= 0) {
       _outOfHearts();
       return;
     }
@@ -113,15 +144,31 @@ class _LessonScreenState extends State<LessonScreen> {
   }
 
   Future<void> _finish() async {
+    if (mode == LessonMode.placement) {
+      final opened = applyPlacement(results);
+      await save.store();
+      syncSoon();
+      sfx.win();
+      if (!mounted) return;
+      await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => PlacementResult(opened: opened)));
+      return;
+    }
     final flawless = mistakes == 0;
     final xp = 10 + (flawless ? 5 : 0);
-    final extended = save.finish(widget.lesson.id, xp, flawless: flawless);
+    final extended = mode == LessonMode.review ? save.earn(xp, gotGems: 5) : save.finish(widget.lesson.id, xp, flawless: flawless);
+    final got = newAchievements();
     await save.store();
     syncSoon();
     sfx.win();
     if (!mounted) return;
     await Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => ResultScreen(xp: xp, accuracy: total == 0 ? 100 : (100 * total / (total + mistakes)).round(), time: DateTime.now().difference(started), streakUp: extended)));
+        builder: (_) => ResultScreen(
+            xp: xp,
+            accuracy: total == 0 ? 100 : (100 * total / (total + mistakes)).round(),
+            time: DateTime.now().difference(started),
+            streakUp: extended,
+            title: mode == LessonMode.review ? tr('Ошибки разобраны!') : null,
+            achievements: got)));
   }
 
   void _outOfHearts() {
@@ -188,7 +235,7 @@ class _LessonScreenState extends State<LessonScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final progress = total == 0 ? 0.0 : solved / total;
+    final progress = mode == LessonMode.placement ? i / queue.length : total == 0 ? 0.0 : solved / total;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (did, _) async {
@@ -219,7 +266,7 @@ class _LessonScreenState extends State<LessonScreen> {
                   ),
                 ),
                 const SizedBox(width: 14),
-                Stat(Icons.favorite_rounded, C.red, '${save.hearts}'),
+                if (usesHearts) Stat(Icons.favorite_rounded, C.red, '${save.hearts}'),
               ]),
             ),
             Expanded(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(22, 8, 22, 16), child: _body())),
@@ -405,7 +452,12 @@ class _LessonScreenState extends State<LessonScreen> {
       final flashWait = ex.kind == ExKind.flash && flashStep < ex.numbers.length;
       return Padding(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 18),
-        child: BigButton(teach ? tr('Понятно') : tr('Проверить'), onTap: flashWait || !canCheck ? null : check),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          BigButton(teach ? tr('Понятно') : tr('Проверить'), onTap: flashWait || !canCheck ? null : check),
+          // in the test a guess would open lessons that are too hard
+          if (mode == LessonMode.placement && !flashWait)
+            TextButton(onPressed: () => check(giveUp: true), child: Text(tr('НЕ ЗНАЮ'), style: tx(15, w: FontWeight.w900, color: C.mut))),
+        ]),
       );
     }
     final ans = ex.answer;
@@ -421,8 +473,8 @@ class _LessonScreenState extends State<LessonScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(r ? _praise[(i + solved) % _praise.length] : tr('Правильный ответ: {a}', {'a': ans}), style: tx(22, w: FontWeight.w900, color: r ? C.greenD : C.redD)),
-              if (!r) Text(tip, style: tx(15, w: FontWeight.w700, color: C.redD, h: 1.3)),
-              if (!r) Text(tr('Этот пример вернётся в конце урока.'), style: tx(13, w: FontWeight.w700, color: C.redD.withValues(alpha: .75))),
+              if (!r && mode != LessonMode.placement) Text(tip, style: tx(15, w: FontWeight.w700, color: C.redD, h: 1.3)),
+              if (!r && mode != LessonMode.placement) Text(tr('Этот пример вернётся в конце урока.'), style: tx(13, w: FontWeight.w700, color: C.redD.withValues(alpha: .75))),
             ]),
           ),
         ]),
@@ -437,7 +489,9 @@ class ResultScreen extends StatelessWidget {
   final int xp, accuracy;
   final Duration time;
   final bool streakUp;
-  const ResultScreen({super.key, required this.xp, required this.accuracy, required this.time, required this.streakUp});
+  final String? title;
+  final List<Achievement> achievements;
+  const ResultScreen({super.key, required this.xp, required this.accuracy, required this.time, required this.streakUp, this.title, this.achievements = const []});
 
   @override
   Widget build(BuildContext context) {
@@ -467,7 +521,7 @@ class ResultScreen extends StatelessWidget {
             const Spacer(),
             const Karen(size: 190, mood: Mood.cheer),
             const SizedBox(height: 18),
-            Text(tr('Урок пройден!'), style: tx(34, w: FontWeight.w900, color: C.gold)),
+            Text(title ?? tr('Урок пройден!'), textAlign: TextAlign.center, style: tx(34, w: FontWeight.w900, color: C.gold)),
             const SizedBox(height: 6),
             Text(accuracy == 100 ? tr('Без единой ошибки. Карэн гордится тобой!') : tr('Ошибки — это часть учёбы. Ты справился!'), textAlign: TextAlign.center, style: tx(17, w: FontWeight.w700, color: C.mut)),
             const SizedBox(height: 26),
@@ -488,6 +542,7 @@ class ResultScreen extends StatelessWidget {
                 ]),
               ),
             ],
+            for (final a in achievements) ...[const SizedBox(height: 12), NewAchievement(a)],
             const Spacer(),
             BigButton(tr('Продолжить'), onTap: () => Navigator.pop(context)),
           ]),
@@ -495,5 +550,61 @@ class ResultScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+// «Новое достижение» banner on result screens.
+class NewAchievement extends StatelessWidget {
+  final Achievement a;
+  const NewAchievement(this.a, {super.key});
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: .6, end: 1),
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.elasticOut,
+        builder: (_, s, child) => Transform.scale(scale: s, child: child),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(color: a.color.withValues(alpha: .12), borderRadius: BorderRadius.circular(16), border: Border.all(color: a.color, width: 2)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(a.icon, color: a.color, size: 30),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(tr('Новое достижение!'), style: tx(12, w: FontWeight.w900, color: a.color)),
+                Text(a.title, style: tx(17, w: FontWeight.w900)),
+              ]),
+            ),
+          ]),
+        ),
+      );
+}
+
+class PlacementResult extends StatelessWidget {
+  final int opened;
+  const PlacementResult({super.key, required this.opened});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: C.bg,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(children: [
+              const Spacer(),
+              Karen(size: 190, mood: opened > 0 ? Mood.cheer : Mood.happy),
+              const SizedBox(height: 18),
+              Text(tr('Тест пройден!'), style: tx(34, w: FontWeight.w900, color: C.gold)),
+              const SizedBox(height: 10),
+              Text(
+                  opened > 0
+                      ? tr('Ты уже многое знаешь! Открыто уроков: {n}. Продолжай с первой незнакомой темы.', {'n': opened})
+                      : tr('Начнём с самого начала — так ты ничего не пропустишь.'),
+                  textAlign: TextAlign.center,
+                  style: tx(18, w: FontWeight.w700, color: C.mut, h: 1.35)),
+              const Spacer(),
+              BigButton(tr('Продолжить'), onTap: () => Navigator.pop(context)),
+            ]),
+          ),
+        ),
+      );
 }
 

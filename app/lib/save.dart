@@ -1,9 +1,12 @@
-// Progress kept on the device (and copied to the cloud when signed in): lessons, XP, streak, hearts, gems.
+// Progress kept on the device (and copied to the cloud when signed in): lessons, XP, streak, hearts, gems,
+// mistakes to review, daily quests, the shop and records.
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:shared_preferences/shared_preferences.dart';
 
 const maxHearts = 5;
 const heartMinutes = 30; // one heart comes back every 30 minutes
+const maxFreezes = 2;
 
 // Days and weeks are counted in Bishkek time, so the league week is the same for everyone.
 DateTime bishkekNow() => DateTime.now().toUtc().add(const Duration(hours: 6));
@@ -11,6 +14,14 @@ String dayKey([DateTime? d]) => (d ?? bishkekNow()).toIso8601String().substring(
 String weekKey() {
   final n = bishkekNow();
   return dayKey(DateTime.utc(n.year, n.month, n.day).subtract(Duration(days: n.weekday - 1)));
+}
+
+// The day's three quests (see quests.dart for what each id means): one about lessons or XP, two others.
+List<int> pickQuests(String day, {required bool hasMistakes}) {
+  final r = math.Random(int.parse(day.replaceAll('-', '')));
+  final first = [0, 1, 2, 3][r.nextInt(4)];
+  final rest = [4, r.nextBool() ? 5 : 6, if (hasMistakes) 7]..shuffle(r); // one «Молния» quest a day at most
+  return [first, rest[0], rest[1]];
 }
 
 class Save {
@@ -22,6 +33,17 @@ class Save {
   bool sound = true, onboarded = false;
   String name = '';
   int avatar = 0; // one of Karen's ten friends (avatars.dart)
+  int acc = -1; // the accessory worn on the avatar (shop.dart), -1 none
+  Set<int> owned = {}; // accessories bought
+  int freezes = 0; // streak freezes: a missed day uses one instead of breaking the streak
+  int freezeUsed = 0; // days saved by freezes, not yet shown to the player
+  List<Map<String, dynamic>> mistakes = []; // «Работа над ошибками» (mistakes.dart)
+  int fixed = 0, blitzBest = 0, blitzGames = 0;
+  // daily quests: picked when a day starts, counters reset at midnight
+  List<int> quests = [];
+  Set<int> claimed = {};
+  int qLessons = 0, qPerfect = 0, qBlitz = 0, qBlitzBest = 0, qFixed = 0;
+  Set<String> achSeen = {}; // achievements already announced
   String lang = ''; // ru / ky / en; empty until chosen (device setting, not synced)
   // account
   String access = '', refresh = '', userId = '', email = '';
@@ -42,13 +64,19 @@ class Save {
         'xp': xp, 'gems': gems, 'streak': streak, 'bestStreak': bestStreak, 'hearts': hearts, 'heartsAt': heartsAt,
         'dailyGoal': dailyGoal, 'lessons': lessons, 'perfect': perfect, 'weekXp': weekXp, 'week': week,
         'todayXp': todayXp, 'today': today, 'lastDay': lastDay, 'sound': sound, 'onboarded': onboarded, 'name': name, 'avatar': avatar, 'updated': updated,
+        'acc': acc, 'owned': owned.toList(), 'freezes': freezes, 'freezeUsed': freezeUsed,
+        'mistakes': mistakes, 'fixed': fixed, 'blitzBest': blitzBest, 'blitzGames': blitzGames,
+        'quests': quests, 'claimed': claimed.toList(), 'qLessons': qLessons, 'qPerfect': qPerfect, 'qBlitz': qBlitz, 'qBlitzBest': qBlitzBest, 'qFixed': qFixed,
+        'achSeen': achSeen.toList(),
         if (withAccount) ...{'lang': lang, 'access': access, 'refresh': refresh, 'userId': userId, 'email': email, 'expiresAt': expiresAt},
       };
 
   void fromJson(Map<String, dynamic> j, {bool withAccount = false}) {
     int i(String k, [int d = 0]) => (j[k] as num?)?.toInt() ?? d;
     String s(String k) => (j[k] as String?) ?? '';
-    done = {...((j['done'] as List?) ?? []).map((e) => '$e')};
+    List<dynamic> l(String k) => (j[k] as List?) ?? const [];
+    Set<int> ints(String k) => {...l(k).map((e) => (e as num).toInt())};
+    done = {...l('done').map((e) => '$e')};
     xp = i('xp');
     gems = i('gems');
     streak = i('streak');
@@ -67,6 +95,22 @@ class Save {
     onboarded = j['onboarded'] as bool? ?? false;
     name = s('name');
     avatar = i('avatar').clamp(0, 9);
+    acc = i('acc', -1);
+    owned = ints('owned');
+    freezes = i('freezes').clamp(0, maxFreezes);
+    freezeUsed = i('freezeUsed');
+    mistakes = [for (final m in l('mistakes')) Map<String, dynamic>.from(m as Map)];
+    fixed = i('fixed');
+    blitzBest = i('blitzBest');
+    blitzGames = i('blitzGames');
+    quests = [...ints('quests')];
+    claimed = ints('claimed');
+    qLessons = i('qLessons');
+    qPerfect = i('qPerfect');
+    qBlitz = i('qBlitz');
+    qBlitzBest = i('qBlitzBest');
+    qFixed = i('qFixed');
+    achSeen = {...l('achSeen').map((e) => '$e')};
     updated = i('updated');
     if (withAccount) {
       lang = s('lang');
@@ -89,14 +133,27 @@ class Save {
     if (today != d) {
       today = d;
       todayXp = 0;
+      qLessons = qPerfect = qBlitz = qBlitzBest = qFixed = 0;
+      claimed = {};
+      quests = pickQuests(d, hasMistakes: mistakes.isNotEmpty);
     }
+    if (quests.length != 3) quests = pickQuests(d, hasMistakes: mistakes.isNotEmpty);
     if (week != w) {
       week = w;
       weekXp = 0;
     }
-    // streak breaks if the last lesson was before yesterday
+    // missed days: each one uses a freeze; without enough freezes the streak starts over
     final y = dayKey(bishkekNow().subtract(const Duration(days: 1)));
-    if (lastDay.isNotEmpty && lastDay != d && lastDay != y) streak = 0;
+    if (lastDay.isNotEmpty && lastDay != d && lastDay != y) {
+      final missed = DateTime.parse(y).difference(DateTime.parse(lastDay)).inDays;
+      if (streak > 0 && missed > 0 && freezes >= missed) {
+        freezes -= missed;
+        freezeUsed += missed;
+        lastDay = y;
+      } else {
+        streak = 0;
+      }
+    }
     if (hearts < maxHearts) {
       final now = DateTime.now().millisecondsSinceEpoch;
       if (heartsAt == 0) heartsAt = now;
@@ -122,16 +179,26 @@ class Save {
     hearts--;
   }
 
-  // Returns true when this lesson started or extended today's streak.
+  // A course lesson is finished. Returns true when it started or extended today's streak.
   bool finish(String id, int gotXp, {required bool flawless, int gotGems = 5}) {
     tick();
     done.add(id);
+    lessons++;
+    qLessons++;
+    if (flawless) {
+      perfect++;
+      qPerfect++;
+    }
+    return earn(gotXp, gotGems: gotGems);
+  }
+
+  // XP and gems from any practice (a lesson, the review, «Молния»). Practice keeps the streak going too.
+  bool earn(int gotXp, {int gotGems = 0}) {
+    tick();
     xp += gotXp;
     weekXp += gotXp;
     todayXp += gotXp;
     gems += gotGems;
-    lessons++;
-    if (flawless) perfect++;
     final d = dayKey();
     var extended = false;
     if (lastDay != d) {

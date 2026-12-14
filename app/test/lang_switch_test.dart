@@ -2,7 +2,7 @@ import 'package:arithmetix/i18n.dart';
 import 'package:arithmetix/main.dart';
 import 'package:arithmetix/save.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Size;
+import 'package:material_ui/material_ui.dart' show ListView, Scrollable, Size;
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -40,9 +40,11 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     await t.tap(find.text('Профиль'));
     await t.pump(const Duration(milliseconds: 300));
+    await t.scrollUntilVisible(find.text('English'), 300, scrollable: find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first);
+    await t.pump();
     await t.tap(find.text('English'));
     await t.pump(const Duration(milliseconds: 300));
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text("Today's goal"), findsOneWidget); // the profile is still open (it scrolls back to the top)
     expect(find.text('Profile'), findsOneWidget);
   });
 }
